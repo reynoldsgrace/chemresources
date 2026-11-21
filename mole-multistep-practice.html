@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multistep Mole Set-Up</title>
+<style>
+  :root{
+    --red:#D9423A; --blue:#4F67EE; --green:#3A9F55; --orange:#E07B39;
+    --ink:#1d2330; --muted:#5b6475; --line:#1d2330;
+    --ok:#1f9d55; --okbg:#e7f7ee; --bad:#d23b3b; --badbg:#fdecec;
+    --panel:#f4f6fa; --border:#c9cfda;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#fff;color:var(--ink);
+    font-family:"Segoe UI",Roboto,Arial,Helvetica,sans-serif;font-size:18px}
+  #app{max-width:1000px;margin:0 auto;padding:6px 12px;display:flex;flex-direction:column;gap:6px}
+
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;justify-content:space-between}
+  header h1{font-size:20px;margin:0}
+  .ctrls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:16px}
+  select,input,button{font:inherit}
+  #mode{font-size:16px;padding:4px 6px;border-radius:8px;border:1px solid var(--border)}
+  .score{font-weight:700;color:var(--muted)}
+
+  #question{font-size:23px;line-height:1.35;background:var(--panel);border-radius:10px;padding:7px 14px;min-height:48px}
+
+  #work{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+  #chart{display:grid;grid-template-columns:repeat(3,auto)}
+  .cell{padding:8px 12px;display:flex;flex-direction:row;gap:6px;align-items:center;min-height:72px}
+  .r1{border-bottom:4px solid var(--line)}
+  .c2,.c3{border-left:4px solid var(--line)}
+  .slot{width:174px;height:56px;border:3px dashed #9aa3b2;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    color:#8a93a3;font-size:14px;text-align:center;background:#fafbfd;transition:background .15s,border-color .15s}
+  .slot.hover{background:#fff7d6;border-color:#d4a500}
+  .slot.ok{border:3px solid var(--ok);background:var(--okbg)}
+  .slot.bad{border:3px solid var(--bad);background:var(--badbg)}
+  .slot .tile{width:100%;height:100%}
+  .slot.ok .tile,.slot.bad .tile{border-radius:6px}
+  .slot:focus-visible,.tile:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+  .unit{width:114px;height:56px;font-size:20px;padding:3px 8px;text-align:center;border:2px solid var(--border);border-radius:8px}
+  .unit::placeholder{color:#a3abb9;font-size:15px}
+  .unit.ok{border-color:var(--ok);background:var(--okbg)}
+  .unit.bad{border-color:var(--bad);background:var(--badbg)}
+
+  #bankWrap{width:100%}
+  #bankWrap .hint{font-size:14px;color:var(--muted);margin:0 0 4px;line-height:1.3}
+  #bank{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;border-radius:10px;background:var(--panel);border:2px solid var(--border)}
+  #bank.hover{background:#fff7d6;border-color:#d4a500}
+
+  .tile{color:#fff;border-radius:8px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;font-weight:700;font-size:21px;line-height:1.1;cursor:grab;user-select:none;-webkit-user-select:none;
+    touch-action:none;box-shadow:0 2px 4px rgba(0,0,0,.18);padding:3px 6px}
+  .tile small{font-size:12px;font-weight:600;opacity:.95;margin-top:2px}
+  .tile.red{background:var(--red)} .tile.blue{background:var(--blue)}
+  .tile.green{background:var(--green)} .tile.orange{background:var(--orange)}
+  .tile.selected{outline:4px solid #f2b705;outline-offset:2px}
+  .ghost{position:fixed;z-index:1000;pointer-events:none;opacity:.92;box-shadow:0 8px 18px rgba(0,0,0,.3);transform:rotate(-2deg)}
+  sup{font-size:.65em;line-height:0}
+
+  #answerRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:19px}
+  #answerRow label{font-weight:700}
+  #units{width:170px;font-size:19px;padding:5px 8px;border:2px solid var(--border);border-radius:8px}
+  #sf{width:70px;font-size:19px;padding:5px 8px;border:2px solid var(--border);border-radius:8px}
+  #units.ok,#sf.ok{border-color:var(--ok);background:var(--okbg)}
+  #units.bad,#sf.bad{border-color:var(--bad);background:var(--badbg)}
+  button{font-size:18px;font-weight:700;padding:7px 16px;border-radius:9px;border:0;cursor:pointer}
+  #checkBtn{background:#1d2330;color:#fff}
+  #newBtn{background:#e3e7ef;color:var(--ink)}
+  #newBtn.pulse{background:var(--ok);color:#fff}
+  #resetBtn{background:transparent;color:var(--muted);font-size:15px;padding:6px 8px;text-decoration:underline}
+
+  #feedback{min-height:36px;font-size:16px;line-height:1.33}
+  #feedback .banner{font-weight:800;font-size:19px;margin-bottom:2px}
+  #feedback .banner.ok{color:var(--ok)} #feedback .banner.bad{color:var(--bad)}
+  #feedback ul{margin:0;padding-left:4px;list-style:none;columns:2;column-gap:20px}
+  #feedback li{break-inside:avoid;margin-bottom:2px}
+  #feedback li.ok{color:#17703d} #feedback li.bad{color:#a52a2a}
+
+  @media (max-width:900px){
+    .slot{width:130px} .unit{width:92px}
+    .cell{padding:6px 7px}
+  }
+  @media (max-width:640px){ #feedback ul{columns:1} #bank{grid-template-columns:repeat(3,1fr)} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Multistep Mole Set-Up</h1>
+    <div class="ctrls">
+      <select id="mode" aria-label="Problem type">
+        <option value="mixed">Mixed (all types)</option>
+        <option value="part-g">Particles → Grams</option>
+        <option value="g-part">Grams → Particles</option>
+        <option value="L-g">Liters (STP) → Grams</option>
+        <option value="g-L">Grams → Liters (STP)</option>
+        <option value="part-L">Particles → Liters (STP)</option>
+        <option value="L-part">Liters (STP) → Particles</option>
+      </select>
+      <span class="score" id="score">First-try correct: 0 / 0</span>
+    </div>
+  </header>
+
+  <div id="question" aria-live="polite"></div>
+
+  <div id="work">
+    <div id="chart" aria-label="Dimensional analysis set-up">
+      <!-- row 1 -->
+      <div class="cell r1 c1">
+        <div class="slot" data-slot="g0" tabindex="0" aria-label="Given number">Drop number</div>
+        <input class="unit" id="u_g0" data-cell="given" placeholder="unit" autocomplete="off" spellcheck="false" aria-label="Given unit">
+      </div>
+      <div class="cell r1 c2">
+        <div class="slot" data-slot="t1" tabindex="0" aria-label="Step 1 top number">Drop number</div>
+        <input class="unit" id="u_t1" data-cell="t1" placeholder="unit" autocomplete="off" spellcheck="false" aria-label="Step 1 top unit">
+      </div>
+      <div class="cell r1 c3">
+        <div class="slot" data-slot="t2" tabindex="0" aria-label="Step 2 top number">Drop number</div>
+        <input class="unit" id="u_t2" data-cell="t2" placeholder="unit" autocomplete="off" spellcheck="false" aria-label="Step 2 top unit">
+      </div>
+      <!-- row 2 -->
+      <div class="cell c1"></div>
+      <div class="cell c2">
+        <div class="slot" data-slot="b1" tabindex="0" aria-label="Step 1 bottom number">Drop number</div>
+        <input class="unit" id="u_b1" data-cell="b1" placeholder="unit" autocomplete="off" spellcheck="false" aria-label="Step 1 bottom unit">
+      </div>
+      <div class="cell c3">
+        <div class="slot" data-slot="b2" tabindex="0" aria-label="Step 2 bottom number">Drop number</div>
+        <input class="unit" id="u_b2" data-cell="b2" placeholder="unit" autocomplete="off" spellcheck="false" aria-label="Step 2 bottom unit">
+      </div>
+    </div>
+
+    <div id="bankWrap">
+      <p class="hint">Drag numbers into the set-up (or tap a number, then tap a box). Numbers can be reused. Tap a placed number to remove it. Type each unit in the box beside its number.</p>
+      <div id="bank" aria-label="Number pieces"></div>
+    </div>
+  </div>
+
+  <div id="answerRow">
+    <label for="units">Units of answer:</label>
+    <input id="units" type="text" autocomplete="off" spellcheck="false" placeholder="type units">
+    <label for="sf">Sig figs:</label>
+    <input id="sf" type="number" min="1" max="9" inputmode="numeric">
+    <button id="checkBtn">Check</button>
+    <button id="newBtn">New Question</button>
+    <button id="resetBtn">Clear set-up</button>
+  </div>
+
+  <div id="feedback" aria-live="polite"></div>
+</div>
+
+<script>
+(function(){
+  // ---------- Data ----------
+  var AM={H:1.01,He:4.00,C:12.01,N:14.01,O:16.00,F:19.00,Ne:20.18,Na:22.99,Mg:24.31,Al:26.98,
+          S:32.07,Cl:35.45,Ar:39.95,K:39.10,Ca:40.08,Fe:55.85,Cu:63.55,Zn:65.38,Ag:107.87};
+  var SUBS=[
+    {n:'magnesium',f:'Mg',c:{Mg:1},p:'atoms'},
+    {n:'copper',f:'Cu',c:{Cu:1},p:'atoms'},
+    {n:'iron',f:'Fe',c:{Fe:1},p:'atoms'},
+    {n:'aluminum',f:'Al',c:{Al:1},p:'atoms'},
+    {n:'zinc',f:'Zn',c:{Zn:1},p:'atoms'},
+    {n:'silver',f:'Ag',c:{Ag:1},p:'atoms'},
+    {n:'calcium',f:'Ca',c:{Ca:1},p:'atoms'},
+    {n:'sodium',f:'Na',c:{Na:1},p:'atoms'},
+    {n:'carbon',f:'C',c:{C:1},p:'atoms'},
+    {n:'helium',f:'He',c:{He:1},p:'atoms',gas:1},
+    {n:'neon',f:'Ne',c:{Ne:1},p:'atoms',gas:1},
+    {n:'argon',f:'Ar',c:{Ar:1},p:'atoms',gas:1},
+    {n:'oxygen gas',f:'O<sub>2</sub>',c:{O:2},p:'molecules',gas:1},
+    {n:'nitrogen gas',f:'N<sub>2</sub>',c:{N:2},p:'molecules',gas:1},
+    {n:'fluorine gas',f:'F<sub>2</sub>',c:{F:2},p:'molecules',gas:1},
+    {n:'chlorine gas',f:'Cl<sub>2</sub>',c:{Cl:2},p:'molecules',gas:1},
+    {n:'hydrogen gas',f:'H<sub>2</sub>',c:{H:2},p:'molecules',gas:1},
+    {n:'water',f:'H<sub>2</sub>O',c:{H:2,O:1},p:'molecules'},
+    {n:'carbon dioxide',f:'CO<sub>2</sub>',c:{C:1,O:2},p:'molecules',gas:1},
+    {n:'sulfur dioxide',f:'SO<sub>2</sub>',c:{S:1,O:2},p:'molecules',gas:1},
+    {n:'carbon monoxide',f:'CO',c:{C:1,O:1},p:'molecules',gas:1},
+    {n:'methane',f:'CH<sub>4</sub>',c:{C:1,H:4},p:'molecules',gas:1},
+    {n:'ammonia',f:'NH<sub>3</sub>',c:{N:1,H:3},p:'molecules',gas:1},
+    {n:'glucose',f:'C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>',c:{C:6,H:12,O:6},p:'molecules'},
+    {n:'sodium chloride',f:'NaCl',c:{Na:1,Cl:1},p:'formula units'},
+    {n:'silver nitrate',f:'AgNO<sub>3</sub>',c:{Ag:1,N:1,O:3},p:'formula units'},
+    {n:'aluminum carbonate',f:'Al<sub>2</sub>(CO<sub>3</sub>)<sub>3</sub>',c:{Al:2,C:3,O:9},p:'formula units'},
+    {n:'calcium carbonate',f:'CaCO<sub>3</sub>',c:{Ca:1,C:1,O:3},p:'formula units'},
+    {n:'potassium chloride',f:'KCl',c:{K:1,Cl:1},p:'formula units'},
+    {n:'magnesium oxide',f:'MgO',c:{Mg:1,O:1},p:'formula units'},
+    {n:'iron(III) oxide',f:'Fe<sub>2</sub>O<sub>3</sub>',c:{Fe:2,O:3},p:'formula units'},
+    {n:'copper(II) sulfate',f:'CuSO<sub>4</sub>',c:{Cu:1,S:1,O:4},p:'formula units'}
+  ];
+  var KEYS=['part-g','g-part','L-g','g-L','part-L','L-part'];
+  var UNAME={part:'particles',mol:'moles',L:'liters',g:'grams'};
+  // number piece that goes with each unit
+  var NUMFOR={part:'avo',L:'stp',g:'mm',mol:'one'};
+
+  // ---------- Helpers ----------
+  function $(id){return document.getElementById(id);}
+  function pick(a){return a[Math.floor(Math.random()*a.length)];}
+  function rnd(a,b){return a+Math.random()*(b-a);}
+  function molarMass(c){var t=0;for(var k in c)t+=AM[k]*c[k];return Math.round(t*100)/100;}
+  function genVal(min,max,sf){
+    var v,s,n,tries=0;
+    do{ v=rnd(min,max); s=v.toPrecision(sf); n=parseFloat(s); tries++; }
+    while(tries<500 && (s.indexOf('e')>=0 || n<min || n>max || (s.indexOf('.')<0 && /0$/.test(s))));
+    return s;
+  }
+  function normUnit(s){
+    s=String(s||'').toLowerCase().replace(/\./g,'').replace(/\s+/g,' ').trim();
+    if(!s) return '';
+    if(/^(formula units?|fu)\b/.test(s)) return 'formula units';
+    var w=s.split(' ')[0];
+    var m={mol:'mol',mole:'mol',moles:'mol',mols:'mol',
+           l:'L',liter:'L',liters:'L',litre:'L',litres:'L',
+           g:'g',gram:'g',grams:'g',
+           atom:'atoms',atoms:'atoms',molecule:'molecules',molecules:'molecules',
+           particle:'particles',particles:'particles'};
+    return m[w]||'?';
+  }
+
+  // ---------- State ----------
+  var Q=null, tiles={}, bankOrder=['given','avo','stp','mm','one'];
+  var placed={g0:null,t1:null,b1:null,t2:null,b2:null};
+  var selected=null, checkedOnce=false;
+  var score={right:0,tried:0};
+  var SLOTS=['t1','b1','t2','b2'];
+
+  function newQuestion(){
+    var mode=$('mode').value;
+    var key=(mode==='mixed')?pick(KEYS):mode;
+    var from=key.split('-')[0], to=key.split('-')[1];
+    var pool=(from==='L'||to==='L')?SUBS.filter(function(s){return s.gas;}):SUBS;
+    var sub=pick(pool);
+    var sf, givenHTML, q;
+
+    if(from==='part'){
+      sf=pick([2,3,3,4]);
+      var mant=genVal(1,9.99,sf), ex=pick([8,12,18,20,21,22,23,24,25]);
+      givenHTML=mant+' × 10<sup>'+ex+'</sup>';
+    } else if(from==='L'){
+      sf=pick([2,3,3,4]);
+      givenHTML=genVal(1.0,89.9,sf);
+    } else {
+      sf=pick([3,3,4,5]);
+      givenHTML=genVal(1.0,299,sf);
+    }
+
+    if(key==='part-g') q='What is the mass, in grams, of '+givenHTML+' '+sub.p+' of '+sub.n+'?';
+    else if(key==='g-part') q='How many '+sub.p+' of '+sub.n+' are in '+givenHTML+' g?';
+    else if(key==='L-g') q='What is the mass of '+givenHTML+' L of '+sub.f+' at STP?';
+    else if(key==='g-L') q='How many liters are '+givenHTML+' grams of '+sub.n+' at STP?';
+    else if(key==='part-L') q='What volume, in liters, do '+givenHTML+' '+sub.p+' of '+sub.f+' occupy at STP?';
+    else q='How many '+sub.p+' of '+sub.n+' are in '+givenHTML+' L at STP?';
+
+    var mmStr=molarMass(sub.c).toFixed(2);
+    Q={key:key,from:from,to:to,sub:sub,sf:sf,mmStr:mmStr};
+
+    var GCOL={part:'red',L:'green',g:'orange'};
+    tiles={
+      given:{cls:GCOL[from],main:givenHTML,sub:'Given'},
+      avo:{cls:'red',main:'6.02 × 10<sup>23</sup>',sub:''},
+      stp:{cls:'green',main:'22.4',sub:''},
+      mm:{cls:'orange',main:mmStr,sub:'Molar mass from PT'},
+      one:{cls:'blue',main:'1',sub:''}
+    };
+    placed={g0:null,t1:null,b1:null,t2:null,b2:null};
+    selected=null; checkedOnce=false;
+
+    $('question').innerHTML=q;
+    clearMarks();
+    document.querySelectorAll('.unit').forEach(function(u){u.value='';u.classList.remove('ok','bad');});
+    $('units').value=''; $('sf').value='';
+    $('units').className=''; $('sf').className='';
+    $('feedback').innerHTML='';
+    $('newBtn').classList.remove('pulse');
+    render();
+  }
+
+  // ---------- Rendering ----------
+  function makeTile(id,src){
+    var d=tiles[id], el=document.createElement('div');
+    el.className='tile '+d.cls; el.dataset.id=id; el.dataset.src=src; el.tabIndex=0;
+    el.setAttribute('role','button');
+    el.innerHTML='<span>'+d.main+'</span>'+(d.sub?'<small>'+d.sub+'</small>':'');
+    el.addEventListener('pointerdown',onDown);
+    el.addEventListener('pointermove',onMove);
+    el.addEventListener('pointerup',onUp);
+    el.addEventListener('pointercancel',onCancel);
+    el.addEventListener('keydown',function(e){
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(id,src);}
+    });
+    return el;
+  }
+  function render(){
+    var bank=$('bank'); bank.innerHTML='';
+    bankOrder.forEach(function(id){
+      var el=makeTile(id,'bank');
+      if(selected===id) el.classList.add('selected');
+      bank.appendChild(el);
+    });
+    document.querySelectorAll('.slot').forEach(function(s){
+      var k=s.dataset.slot; s.innerHTML='';
+      if(placed[k]) s.appendChild(makeTile(placed[k],k));
+      else s.textContent='Drop number';
+    });
+  }
+  function clearMarks(){
+    document.querySelectorAll('.slot').forEach(function(s){s.classList.remove('ok','bad');});
+  }
+  function setSlot(slot,id){ placed[slot]=id; clearMarks(); render(); }
+
+  // tap logic: tap bank tile = select; tap slot = place; tap placed tile = remove (or replace if a tile is selected)
+  function tap(id,src){
+    if(src==='bank'){ selected=(selected===id)?null:id; render(); return; }
+    if(selected){ var s=selected; selected=null; setSlot(src,s); return; }
+    setSlot(src,null);
+  }
+
+  // ---------- Pointer drag ----------
+  var drag=null, hoverEl=null;
+  function targetAt(x,y){ var el=document.elementFromPoint(x,y); return el?el.closest('.slot, #bank'):null; }
+  function setHover(el){
+    if(hoverEl&&hoverEl!==el) hoverEl.classList.remove('hover');
+    hoverEl=el; if(el) el.classList.add('hover');
+  }
+  function onDown(e){
+    if(e.button>0) return;
+    var el=e.currentTarget;
+    drag={el:el,id:el.dataset.id,src:el.dataset.src,x:e.clientX,y:e.clientY,moved:false,ghost:null,pid:e.pointerId};
+    try{el.setPointerCapture(e.pointerId);}catch(err){}
+    e.preventDefault();
+  }
+  function onMove(e){
+    if(!drag||e.pointerId!==drag.pid) return;
+    var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(!drag.moved && Math.sqrt(dx*dx+dy*dy)>6){
+      drag.moved=true;
+      var r=drag.el.getBoundingClientRect(), g=drag.el.cloneNode(true);
+      g.classList.add('ghost'); g.classList.remove('selected');
+      g.style.width=r.width+'px'; g.style.height=r.height+'px';
+      drag.offX=drag.x-r.left; drag.offY=drag.y-r.top;
+      document.body.appendChild(g); drag.ghost=g;
+      if(drag.src!=='bank') drag.el.style.opacity='.35';
+      selected=null;
+    }
+    if(drag.moved){
+      drag.ghost.style.left=(e.clientX-drag.offX)+'px';
+      drag.ghost.style.top=(e.clientY-drag.offY)+'px';
+      setHover(targetAt(e.clientX,e.clientY));
+    }
+  }
+  function endDrag(){ if(!drag) return; if(drag.ghost) drag.ghost.remove(); setHover(null); }
+  function onUp(e){
+    if(!drag||e.pointerId!==drag.pid) return;
+    var d=drag;
+    if(d.moved){
+      var t=targetAt(e.clientX,e.clientY);
+      endDrag(); drag=null;
+      var dest=t&&t.classList.contains('slot')?t.dataset.slot:null;
+      if(d.src==='bank'){ if(dest) setSlot(dest,d.id); else render(); }
+      else {
+        if(dest===d.src){ render(); return; }
+        var other=dest?placed[dest]:null;
+        placed[d.src]=null;
+        if(dest){ placed[dest]=d.id; if(other) placed[d.src]=other; }
+        clearMarks(); render();
+      }
+    } else { endDrag(); drag=null; tap(d.id,d.src); }
+  }
+  function onCancel(){ endDrag(); drag=null; render(); }
+
+  document.querySelectorAll('.slot').forEach(function(s){
+    function act(){ if(selected){ var id=selected; selected=null; setSlot(s.dataset.slot,id); } }
+    s.addEventListener('click',function(e){ if(e.target.closest('.tile')) return; act(); });
+    s.addEventListener('keydown',function(e){
+      if((e.key==='Enter'||e.key===' ') && !e.target.closest('.tile')){e.preventDefault();act();}
+    });
+  });
+
+  // ---------- Checking ----------
+  function mark(el,ok){ el.classList.remove('ok','bad'); el.classList.add(ok?'ok':'bad'); }
+  function slotEl(k){ return document.querySelector('.slot[data-slot="'+k+'"]'); }
+  function unitName(u){ return u==='part'?Q.sub.p:u; }   // the unit students should type
+  function unitOk(typed,u){ return normUnit(typed)===unitName(u); }
+
+  function check(){
+    if(!Q) return;
+    var items=[], allOk=true;
+    function add(ok,msg){ items.push('<li class="'+(ok?'ok':'bad')+'">'+(ok?'✓ ':'✗ ')+msg+'</li>'); if(!ok) allOk=false; }
+    function particleVague(inputs){
+      return inputs.some(function(el){ return normUnit(el.value)==='particles'; });
+    }
+
+    // expected layout: given(from) × [mol / from] × [to / mol]
+    var exp={
+      t1:{num:'one',unit:'mol'}, b1:{num:NUMFOR[Q.from],unit:Q.from},
+      t2:{num:NUMFOR[Q.to],unit:Q.to}, b2:{num:'one',unit:'mol'}
+    };
+
+    // Given number + unit
+    var gp=placed.g0, gnOk=gp==='given';
+    mark(slotEl('g0'),gnOk);
+    if(gnOk) add(true,'Given number starts the set-up.');
+    else if(!gp) add(false,'Place the given number in the first box.');
+    else add(false,'The first box needs the given number from the question.');
+    var ug=$('u_g0'), gOk=unitOk(ug.value,Q.from);
+    mark(ug,gOk);
+    if(gOk) add(true,'Given unit: '+unitName(Q.from)+'.');
+    else if(!ug.value.trim()) add(false,'Type the unit of the given number.');
+    else if(Q.from==='part' && normUnit(ug.value)==='particles') add(false,'Given unit: be specific. Atoms, molecules, or formula units?');
+    else add(false,'Given unit: reread the question. What unit is the given number in?');
+
+    // Each step
+    [['1','t1','b1','Step 1 should change '+UNAME[Q.from]+' into moles.'],
+     ['2','t2','b2','Step 2 should change moles into '+UNAME[Q.to]+'.']].forEach(function(s){
+      var n=s[0], t=s[1], b=s[2], intro=s[3];
+      var nt=placed[t], nb=placed[b], it=$('u_'+t), ib=$('u_'+b);
+      var ntOk=nt===exp[t].num, nbOk=nb===exp[b].num;
+      var utOk=unitOk(it.value,exp[t].unit), ubOk=unitOk(ib.value,exp[b].unit);
+      mark(slotEl(t),ntOk); mark(slotEl(b),nbOk); mark(it,utOk); mark(ib,ubOk);
+
+      if(ntOk&&nbOk&&utOk&&ubOk){
+        add(true,'Step '+n+': '+tiles[exp[t].num].main+' '+unitName(exp[t].unit)+' over '+
+          tiles[exp[b].num].main+' '+unitName(exp[b].unit)+'.');
+        return;
+      }
+      if(!nt||!nb){ add(false,'Step '+n+': place a number in both boxes.'); return; }
+      if(nt===exp[b].num && nb===exp[t].num){
+        add(false,'Step '+n+' is upside down. The unit you want to cancel goes on the bottom.'); return;
+      }
+      if(!(ntOk&&nbOk)){ add(false,'Step '+n+' numbers: '+intro+' Which two pieces connect them?'); return; }
+      if(!it.value.trim()||!ib.value.trim()){ add(false,'Step '+n+': type a unit under each number.'); return; }
+      if(particleVague([it,ib])){ add(false,'Step '+n+' units: be specific. Atoms, molecules, or formula units?'); return; }
+      add(false,'Step '+n+': numbers are right. Check the units. Each unit must match its number.');
+    });
+
+    // Units of answer
+    var u=normUnit($('units').value), uOk=u===unitName(Q.to);
+    mark($('units'),uOk);
+    if(uOk) add(true,'Answer units: '+unitName(Q.to)+'.');
+    else if(!u) add(false,'Type the units of your answer.');
+    else if(Q.to==='part' && u==='particles') add(false,'Answer units: be specific. Atoms, molecules, or formula units?');
+    else add(false,'Answer units: which unit is left on top after everything else cancels?');
+
+    // Sig figs (given only)
+    var sv=parseInt($('sf').value,10), sOk=sv===Q.sf;
+    mark($('sf'),sOk);
+    if(sOk) add(true,'Sig figs: '+Q.sf+', same as the given.');
+    else if(isNaN(sv)) add(false,'Enter the number of sig figs your answer should have.');
+    else add(false,'Sig figs: count the sig figs in the given number. Your answer keeps that many.');
+
+    if(!checkedOnce){ checkedOnce=true; score.tried++; if(allOk) score.right++; }
+    $('score').textContent='First-try correct: '+score.right+' / '+score.tried;
+    if(allOk) $('newBtn').classList.add('pulse');
+
+    $('feedback').innerHTML='<div class="banner '+(allOk?'ok':'bad')+'">'+
+      (allOk?'Correct! Your set-up is ready to calculate.':'Not yet. Fix the items marked ✗ and check again.')+
+      '</div><ul>'+items.join('')+'</ul>';
+  }
+
+  // ---------- Wiring ----------
+  $('checkBtn').addEventListener('click',check);
+  $('newBtn').addEventListener('click',newQuestion);
+  $('resetBtn').addEventListener('click',function(){
+    placed={g0:null,t1:null,b1:null,t2:null,b2:null}; selected=null; clearMarks();
+    document.querySelectorAll('.unit').forEach(function(u){u.value='';u.classList.remove('ok','bad');});
+    render();
+  });
+  $('mode').addEventListener('change',newQuestion);
+  document.querySelectorAll('.unit, #units, #sf').forEach(function(el){
+    el.addEventListener('input',function(){ el.classList.remove('ok','bad'); });
+    el.addEventListener('keydown',function(e){ if(e.key==='Enter') check(); });
+  });
+
+  newQuestion();
+})();
+</script>
+</body>
+</html>
