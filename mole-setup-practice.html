@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mole Conversion Set-Up</title>
+<style>
+  :root{
+    --red:#D9423A; --blue:#4F67EE; --green:#3A9F55; --orange:#E07B39;
+    --ink:#1d2330; --muted:#5b6475; --line:#1d2330;
+    --ok:#1f9d55; --okbg:#e7f7ee; --bad:#d23b3b; --badbg:#fdecec;
+    --panel:#f4f6fa; --border:#d5dae3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#fff;color:var(--ink);
+    font-family:"Segoe UI",Roboto,Arial,Helvetica,sans-serif;font-size:18px}
+  #app{max-width:1000px;margin:0 auto;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;justify-content:space-between}
+  header h1{font-size:20px;margin:0}
+  .ctrls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:16px}
+  select,input,button{font:inherit}
+  #mode{font-size:16px;padding:4px 6px;border-radius:8px;border:1px solid var(--border)}
+  .score{font-weight:700;color:var(--muted)}
+  label.tog{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);cursor:pointer}
+  label.tog input{width:18px;height:18px}
+
+  #question{font-size:23px;line-height:1.35;background:var(--panel);border-radius:10px;padding:10px 14px;min-height:56px}
+  #question .blank{display:inline-block;min-width:110px;border-bottom:3px solid var(--ink);margin:0 4px}
+  #question select{font-size:20px;padding:2px 4px;border-radius:6px;border:2px solid var(--ink);background:#fffbe6}
+  #question select.ok{border-color:var(--ok);background:var(--okbg)}
+  #question select.bad{border-color:var(--bad);background:var(--badbg)}
+
+  #work{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+  #chart{display:grid;grid-template-columns:auto auto;flex:0 0 auto}
+  .cell{padding:8px 14px}
+  .c-tl{border-bottom:4px solid var(--line)}
+  .c-tr{border-left:4px solid var(--line);border-bottom:4px solid var(--line)}
+  .c-br{border-left:4px solid var(--line)}
+  .slot{width:210px;height:80px;border:3px dashed #9aa3b2;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    color:#8a93a3;font-size:15px;text-align:center;background:#fafbfd;transition:background .15s,border-color .15s}
+  .slot.hover{background:#fff7d6;border-color:#d4a500}
+  .slot.ok{border:3px solid var(--ok);background:var(--okbg)}
+  .slot.bad{border:3px solid var(--bad);background:var(--badbg)}
+  .slot .tile{width:100%;height:100%;margin:0}
+  .slot:focus-visible,.tile:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+
+  #bankWrap{flex:1 1 360px;min-width:300px}
+  #bankWrap .hint{font-size:14px;color:var(--muted);margin:0 0 4px}
+  #bank{display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:6px 8px;min-height:80px;padding:8px;border-radius:10px;
+    background:var(--panel);border:2px solid var(--border)}
+  #bank.hover{background:#fff7d6;border-color:#d4a500}
+
+  .tile{color:#fff;border-radius:8px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;font-weight:700;font-size:19px;line-height:1.15;cursor:grab;user-select:none;-webkit-user-select:none;
+    touch-action:none;box-shadow:0 2px 4px rgba(0,0,0,.18);padding:4px 6px}
+  .tile small{font-size:12.5px;font-weight:600;opacity:.95;margin-top:2px}
+  .tile.red{background:var(--red)} .tile.blue{background:var(--blue)}
+  .tile.green{background:var(--green)} .tile.orange{background:var(--orange)}
+  .tile.selected{outline:4px solid #f2b705;outline-offset:2px}
+  .tile.dragging{opacity:.35}
+  .ghost{position:fixed;z-index:1000;pointer-events:none;opacity:.92;box-shadow:0 8px 18px rgba(0,0,0,.3);transform:rotate(-2deg)}
+  sup{font-size:.65em;line-height:0}
+
+  #answerRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:19px}
+  #answerRow label{font-weight:700}
+  #units{width:170px;font-size:19px;padding:5px 8px;border:2px solid var(--border);border-radius:8px}
+  #sf{width:70px;font-size:19px;padding:5px 8px;border:2px solid var(--border);border-radius:8px}
+  #units.ok,#sf.ok{border-color:var(--ok);background:var(--okbg)}
+  #units.bad,#sf.bad{border-color:var(--bad);background:var(--badbg)}
+  button{font-size:18px;font-weight:700;padding:7px 16px;border-radius:9px;border:0;cursor:pointer}
+  #checkBtn{background:#1d2330;color:#fff}
+  #newBtn{background:#e3e7ef;color:var(--ink)}
+  #newBtn.pulse{background:var(--ok);color:#fff}
+  #resetBtn{background:transparent;color:var(--muted);font-size:15px;padding:6px 8px;text-decoration:underline}
+
+  #feedback{min-height:40px;font-size:16.5px;line-height:1.35}
+  #feedback .banner{font-weight:800;font-size:19px;margin-bottom:2px}
+  #feedback .banner.ok{color:var(--ok)} #feedback .banner.bad{color:var(--bad)}
+  #feedback ul{margin:0;padding-left:4px;list-style:none;columns:2;column-gap:20px}
+  #feedback li{break-inside:avoid;margin-bottom:2px}
+  #feedback li.ok{color:#17703d} #feedback li.bad{color:#a52a2a}
+
+  @media (max-width:760px){
+    #feedback ul{columns:1}
+    .slot{width:160px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Mole Conversion Set-Up</h1>
+    <div class="ctrls">
+      <select id="mode" aria-label="Problem type">
+        <option value="mixed">Mixed (all types)</option>
+        <option value="p2m">Particles → Moles</option>
+        <option value="m2p">Moles → Particles</option>
+        <option value="m2L">Moles → Liters (STP)</option>
+        <option value="L2m">Liters (STP) → Moles</option>
+        <option value="m2g">Moles → Grams</option>
+        <option value="g2m">Grams → Moles</option>
+      </select>
+      <span class="score" id="score">First-try correct: 0 / 0</span>
+    </div>
+  </header>
+
+  <div id="question" aria-live="polite"></div>
+
+  <div id="work">
+    <div id="chart" aria-label="Dimensional analysis set-up">
+      <div class="cell c-tl"><div class="slot" data-slot="given" tabindex="0" aria-label="Top left box">Drop here</div></div>
+      <div class="cell c-tr"><div class="slot" data-slot="top" tabindex="0" aria-label="Conversion factor top">Drop here</div></div>
+      <div class="cell c-bl"></div>
+      <div class="cell c-br"><div class="slot" data-slot="bottom" tabindex="0" aria-label="Conversion factor bottom">Drop here</div></div>
+    </div>
+    <div id="bankWrap">
+      <p class="hint">Drag pieces into the set-up (or tap a piece, then tap a box). Tap a placed piece to send it back.</p>
+      <div id="bank" aria-label="Pieces"></div>
+    </div>
+  </div>
+
+  <div id="answerRow">
+    <label for="units">Units of answer:</label>
+    <input id="units" type="text" autocomplete="off" spellcheck="false" placeholder="type units">
+    <label for="sf">Sig figs:</label>
+    <input id="sf" type="number" min="1" max="9" inputmode="numeric">
+    <button id="checkBtn">Check</button>
+    <button id="newBtn">New Question</button>
+    <button id="resetBtn">Clear set-up</button>
+  </div>
+
+  <div id="feedback" aria-live="polite"></div>
+</div>
+
+<script>
+(function(){
+  // ---------- Data ----------
+  var AM={H:1.01,He:4.00,C:12.01,N:14.01,O:16.00,F:19.00,Ne:20.18,Na:22.99,Mg:24.31,Al:26.98,
+          S:32.07,Cl:35.45,Ar:39.95,K:39.10,Ca:40.08,Fe:55.85,Cu:63.55,Zn:65.38,Ag:107.87};
+  var SUBS=[
+    // elements (atoms)
+    {n:'magnesium',f:'Mg',c:{Mg:1},p:'atoms'},
+    {n:'copper',f:'Cu',c:{Cu:1},p:'atoms'},
+    {n:'iron',f:'Fe',c:{Fe:1},p:'atoms'},
+    {n:'aluminum',f:'Al',c:{Al:1},p:'atoms'},
+    {n:'zinc',f:'Zn',c:{Zn:1},p:'atoms'},
+    {n:'silver',f:'Ag',c:{Ag:1},p:'atoms'},
+    {n:'calcium',f:'Ca',c:{Ca:1},p:'atoms'},
+    {n:'sodium',f:'Na',c:{Na:1},p:'atoms'},
+    {n:'carbon',f:'C',c:{C:1},p:'atoms'},
+    {n:'helium',f:'He',c:{He:1},p:'atoms',gas:1},
+    {n:'neon',f:'Ne',c:{Ne:1},p:'atoms',gas:1},
+    {n:'argon',f:'Ar',c:{Ar:1},p:'atoms',gas:1},
+    // diatomic elements (molecules)
+    {n:'oxygen gas',f:'O<sub>2</sub>',c:{O:2},p:'molecules',gas:1},
+    {n:'nitrogen gas',f:'N<sub>2</sub>',c:{N:2},p:'molecules',gas:1},
+    {n:'fluorine gas',f:'F<sub>2</sub>',c:{F:2},p:'molecules',gas:1},
+    {n:'chlorine gas',f:'Cl<sub>2</sub>',c:{Cl:2},p:'molecules',gas:1},
+    {n:'hydrogen gas',f:'H<sub>2</sub>',c:{H:2},p:'molecules',gas:1},
+    // covalent compounds (molecules)
+    {n:'water',f:'H<sub>2</sub>O',c:{H:2,O:1},p:'molecules'},
+    {n:'carbon dioxide',f:'CO<sub>2</sub>',c:{C:1,O:2},p:'molecules',gas:1},
+    {n:'sulfur dioxide',f:'SO<sub>2</sub>',c:{S:1,O:2},p:'molecules',gas:1},
+    {n:'carbon monoxide',f:'CO',c:{C:1,O:1},p:'molecules',gas:1},
+    {n:'methane',f:'CH<sub>4</sub>',c:{C:1,H:4},p:'molecules',gas:1},
+    {n:'ammonia',f:'NH<sub>3</sub>',c:{N:1,H:3},p:'molecules',gas:1},
+    {n:'glucose',f:'C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>',c:{C:6,H:12,O:6},p:'molecules'},
+    // ionic compounds (formula units)
+    {n:'sodium chloride',f:'NaCl',c:{Na:1,Cl:1},p:'formula units'},
+    {n:'silver nitrate',f:'AgNO<sub>3</sub>',c:{Ag:1,N:1,O:3},p:'formula units'},
+    {n:'aluminum carbonate',f:'Al<sub>2</sub>(CO<sub>3</sub>)<sub>3</sub>',c:{Al:2,C:3,O:9},p:'formula units'},
+    {n:'calcium carbonate',f:'CaCO<sub>3</sub>',c:{Ca:1,C:1,O:3},p:'formula units'},
+    {n:'potassium chloride',f:'KCl',c:{K:1,Cl:1},p:'formula units'},
+    {n:'magnesium oxide',f:'MgO',c:{Mg:1,O:1},p:'formula units'},
+    {n:'iron(III) oxide',f:'Fe<sub>2</sub>O<sub>3</sub>',c:{Fe:2,O:3},p:'formula units'},
+    {n:'copper(II) sulfate',f:'CuSO<sub>4</sub>',c:{Cu:1,S:1,O:4},p:'formula units'}
+  ];
+  var TYPES={
+    p2m:{from:'part',to:'mol'}, m2p:{from:'mol',to:'part'},
+    m2L:{from:'mol',to:'L'},    L2m:{from:'L',to:'mol'},
+    m2g:{from:'mol',to:'g'},    g2m:{from:'g',to:'mol'}
+  };
+  var UNAME={part:'particles',mol:'moles',L:'liters',g:'grams'};
+  var COLOR={part:'red',mol:'blue',L:'green',g:'orange'};
+
+  // ---------- Helpers ----------
+  function $(id){return document.getElementById(id);}
+  function pick(a){return a[Math.floor(Math.random()*a.length)];}
+  function rnd(a,b){return a+Math.random()*(b-a);}
+  function molarMass(c){var t=0;for(var k in c)t+=AM[k]*c[k];return Math.round(t*100)/100;}
+  function sfCount(s){ // s is a decimal string
+    var d=s.replace('-','').replace('.','').replace(/^0+/,'');
+    return d.length;
+  }
+  function genVal(min,max,sf){
+    var v,s,n,tries=0;
+    do{
+      v=rnd(min,max); s=v.toPrecision(sf); n=parseFloat(s); tries++;
+    }while(tries<500 && (s.indexOf('e')>=0 || n<min || n>max || (s.indexOf('.')<0 && /0$/.test(s))));
+    return s;
+  }
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function normUnit(s){
+    s=String(s||'').toLowerCase().replace(/\./g,'').replace(/\s+/g,' ').trim();
+    if(!s) return '';
+    if(/^(formula units?|fu)\b/.test(s)) return 'formula units';
+    var w=s.split(' ')[0];
+    var m={mol:'mol',mole:'mol',moles:'mol',mols:'mol',
+           l:'L',liter:'L',liters:'L',litre:'L',litres:'L',
+           g:'g',gram:'g',grams:'g',
+           atom:'atoms',atoms:'atoms',molecule:'molecules',molecules:'molecules',
+           particle:'particles',particles:'particles'};
+    return m[w]||'?';
+  }
+
+  // ---------- State ----------
+  var Q=null, tiles={}, order=[], placed={given:null,top:null,bottom:null};
+  var selected=null, checkedOnce=false, solved=false;
+  var score={right:0,tried:0};
+
+  function newQuestion(){
+    var mode=$('mode').value;
+    var key=(mode==='mixed')?pick(Object.keys(TYPES)):mode;
+    var t=TYPES[key];
+    var pool=(t.from==='L'||t.to==='L')?SUBS.filter(function(s){return s.gas;}):SUBS;
+    var sub=pick(pool);
+    var sf=pick([2,3,3,4]);
+    var givenHTML, qHTML;
+
+    if(t.from==='part'){
+      var mant=genVal(1,9.99,sf), ex=pick([21,22,23,23,24,25]);
+      givenHTML=mant+' × 10<sup>'+ex+'</sup>';
+      qHTML='How many moles of '+sub.n+' are in '+givenHTML+' '+sub.p+' of '+sub.n+'?';
+    } else if(t.from==='mol'){
+      var n=genVal(0.10,9.99,sf);
+      givenHTML=n;
+      if(t.to==='part') qHTML='How many '+sub.p+' of '+sub.n+' are in '+n+' moles of '+sub.n+'?';
+      else if(t.to==='L') qHTML='Find the volume of '+n+' mol of '+sub.f+' gas @ STP.';
+      else qHTML='What is the mass, in grams, of '+n+' moles of '+sub.n+'?';
+    } else if(t.from==='L'){
+      var V=genVal(1.0,89.9,sf);
+      givenHTML=V;
+      qHTML='Find the moles of '+V+' L of '+sub.f+' gas @ STP.';
+    } else {
+      var m=genVal(1.0,299,Math.max(sf,3));
+      sf=Math.max(sf,3);
+      givenHTML=m;
+      qHTML='How many moles of '+sub.n+' are in '+m+' grams?';
+    }
+    var mm=molarMass(sub.c), mmStr=mm.toFixed(2);
+
+    Q={key:key,from:t.from,to:t.to,sub:sub,sf:sf,givenHTML:givenHTML,mmStr:mmStr};
+
+    tiles={
+      given_part:{cls:'red',main:'Given # of Particles',sub:'(atoms, molecules, or formula units)'},
+      given_mol:{cls:'blue',main:'Given # of Moles',sub:'(mol)'},
+      given_L:{cls:'green',main:'Given # of Liters',sub:'(L)'},
+      given_g:{cls:'orange',main:'Given # of Grams',sub:'(g)'},
+      part:{cls:'red',main:'6.02 × 10<sup>23</sup> particles',sub:'(atoms, molecules, or formula units)'},
+      mol:{cls:'blue',main:'1 mol',sub:''},
+      L:{cls:'green',main:'22.4 L',sub:'Liters at STP'},
+      g:{cls:'orange',main:mmStr+' g',sub:'Molar Mass from PT'}
+    };
+    // left column = given pieces, right column = conversion-factor pieces
+    order=['given_part','part','given_mol','mol','given_L','L','given_g','g'];
+    placed={given:null,top:null,bottom:null};
+    selected=null; checkedOnce=false; solved=false;
+
+    $('question').innerHTML=qHTML;
+    $('units').value=''; $('sf').value='';
+    $('units').className=''; $('sf').className='';
+    $('feedback').innerHTML='';
+    $('newBtn').classList.remove('pulse');
+    buildTiles();
+    render();
+  }
+
+  // ---------- Tiles & rendering ----------
+  var tileEls={};
+  function buildTiles(){
+    tileEls={};
+    order.forEach(function(id){
+      var d=tiles[id], el=document.createElement('div');
+      el.className='tile '+d.cls; el.dataset.id=id; el.tabIndex=0;
+      el.setAttribute('role','button');
+      el.innerHTML='<span>'+d.main+'</span>'+(d.sub?'<small>'+d.sub+'</small>':'');
+      el.addEventListener('pointerdown',onDown);
+      el.addEventListener('pointermove',onMove);
+      el.addEventListener('pointerup',onUp);
+      el.addEventListener('pointercancel',onCancel);
+      el.addEventListener('keydown',function(e){
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(id);}
+      });
+      tileEls[id]=el;
+    });
+  }
+  function locOf(id){for(var k in placed){if(placed[k]===id)return k;}return 'bank';}
+  function render(){
+    document.querySelectorAll('.slot').forEach(function(s){
+      var k=s.dataset.slot; s.innerHTML='';
+      if(placed[k]) s.appendChild(tileEls[placed[k]]);
+      else s.textContent='Drop here';
+    });
+    var bank=$('bank'); bank.innerHTML='';
+    order.forEach(function(id){ if(locOf(id)==='bank') bank.appendChild(tileEls[id]); });
+    order.forEach(function(id){ tileEls[id].classList.toggle('selected',selected===id); });
+  }
+  function place(id,dest){
+    if(!dest){render();return;}
+    var from=locOf(id);
+    if(dest===from){render();return;}
+    if(from!=='bank') placed[from]=null;
+    if(dest!=='bank'){
+      var occ=placed[dest]; placed[dest]=id;
+      if(occ && from!=='bank') placed[from]=occ;
+    }
+    clearMarks(); render();
+  }
+  function tap(id){
+    var loc=locOf(id);
+    if(selected && selected!==id && loc!=='bank'){ var s=selected; selected=null; place(s,loc); return; }
+    if(selected===id){ selected=null; render(); return; }
+    if(loc!=='bank'){ selected=null; place(id,'bank'); return; }
+    selected=id; render();
+  }
+
+  // ---------- Pointer drag (mouse + touch) ----------
+  var drag=null, hoverEl=null;
+  function targetAt(x,y){
+    var el=document.elementFromPoint(x,y);
+    return el?el.closest('.slot, #bank'):null;
+  }
+  function setHover(el){
+    if(hoverEl&&hoverEl!==el) hoverEl.classList.remove('hover');
+    hoverEl=el; if(el) el.classList.add('hover');
+  }
+  function onDown(e){
+    if(e.button>0) return;
+    var el=e.currentTarget;
+    drag={el:el,id:el.dataset.id,x:e.clientX,y:e.clientY,moved:false,ghost:null,pid:e.pointerId};
+    try{el.setPointerCapture(e.pointerId);}catch(err){}
+    e.preventDefault();
+  }
+  function onMove(e){
+    if(!drag||e.pointerId!==drag.pid) return;
+    var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(!drag.moved && Math.sqrt(dx*dx+dy*dy)>6){
+      drag.moved=true;
+      var r=drag.el.getBoundingClientRect(), g=drag.el.cloneNode(true);
+      g.classList.add('ghost'); g.classList.remove('selected');
+      g.style.width=r.width+'px'; g.style.height=r.height+'px';
+      drag.offX=drag.x-r.left; drag.offY=drag.y-r.top;
+      document.body.appendChild(g); drag.ghost=g;
+      drag.el.classList.add('dragging');
+      selected=null; drag.el.classList.remove('selected');
+    }
+    if(drag.moved){
+      drag.ghost.style.left=(e.clientX-drag.offX)+'px';
+      drag.ghost.style.top=(e.clientY-drag.offY)+'px';
+      setHover(targetAt(e.clientX,e.clientY));
+    }
+  }
+  function endDrag(){
+    if(!drag) return;
+    if(drag.ghost) drag.ghost.remove();
+    drag.el.classList.remove('dragging');
+    setHover(null);
+  }
+  function onUp(e){
+    if(!drag||e.pointerId!==drag.pid) return;
+    var d=drag;
+    if(d.moved){
+      var t=targetAt(e.clientX,e.clientY);
+      endDrag(); drag=null;
+      place(d.id, t ? (t.id==='bank'?'bank':t.dataset.slot) : null);
+    } else {
+      endDrag(); drag=null; tap(d.id);
+    }
+  }
+  function onCancel(){ endDrag(); drag=null; render(); }
+
+  // Slot / bank taps for tap-to-place
+  document.querySelectorAll('.slot').forEach(function(s){
+    function act(){ if(selected){ var id=selected; selected=null; place(id,s.dataset.slot); } }
+    s.addEventListener('click',function(e){ if(e.target.closest('.tile')) return; act(); });
+    s.addEventListener('keydown',function(e){
+      if((e.key==='Enter'||e.key===' ') && !e.target.closest('.tile')){e.preventDefault();act();}
+    });
+  });
+  $('bank').addEventListener('click',function(e){
+    if(e.target.closest('.tile')) return;
+    if(selected && locOf(selected)!=='bank'){ var id=selected; selected=null; place(id,'bank'); }
+  });
+
+  // ---------- Checking ----------
+  function clearMarks(){
+    document.querySelectorAll('.slot').forEach(function(s){s.classList.remove('ok','bad');});
+    var ps=$('ptype'); if(ps) ps.classList.remove('ok','bad');
+  }
+  function mark(el,ok){ el.classList.remove('ok','bad'); el.classList.add(ok?'ok':'bad'); }
+  function slotEl(k){ return document.querySelector('.slot[data-slot="'+k+'"]'); }
+  function factorName(k){
+    return {part:'6.02 × 10<sup>23</sup> particles',mol:'1 mol',L:'22.4 L',g:'molar mass (g)'}[k];
+  }
+
+  function check(){
+    if(!Q) return;
+    var items=[], allOk=true;
+    function add(ok,msg){ items.push('<li class="'+(ok?'ok':'bad')+'">'+(ok?'✓ ':'✗ ')+msg+'</li>'); if(!ok) allOk=false; }
+
+    // Given
+    var g=placed.given, gOk=g==='given_'+Q.from;
+    mark(slotEl('given'),gOk);
+    if(gOk) add(true,'Given: '+UNAME[Q.from]+' starts the set-up.');
+    else if(!g) add(false,'Put a "Given" piece in the top-left box.');
+    else if(g.indexOf('given_')===0) add(false,'Reread the question: what unit is the number you were given in?');
+    else add(false,'The top-left box needs a "Given" piece, not a conversion factor.');
+
+    // Conversion factor
+    var t=placed.top, b=placed.bottom, tOk=t===Q.to, bOk=b===Q.from;
+    mark(slotEl('top'),tOk); mark(slotEl('bottom'),bOk);
+    if(tOk&&bOk){
+      add(true,'Conversion factor: '+factorName(Q.to)+' on top, '+factorName(Q.from)+' on bottom, so '+UNAME[Q.from]+' cancel.');
+    } else if(t===Q.from && b===Q.to){
+      add(false,'Your conversion factor is upside down. Put the unit you want on top and the given unit on the bottom so it cancels.');
+    } else if(!t||!b){
+      add(false,'Fill both boxes of the conversion factor.');
+    } else {
+      add(false,'Check your conversion factor. Which relationship connects '+UNAME[Q.from]+' and '+UNAME[Q.to]+'?');
+    }
+
+    var pHint='Is '+esc(Q.sub.n)+' an element, a molecular (covalent) substance, or an ionic compound? That decides atoms, molecules, or formula units.';
+
+    // Units of answer
+    var expected=(Q.to==='part')?Q.sub.p:Q.to;
+    var u=normUnit($('units').value), uOk=u===expected;
+    mark($('units'),uOk);
+    if(uOk) add(true,'Answer units: '+expected+'.');
+    else if(!u) add(false,'Type the units of your answer.');
+    else if(Q.to==='part' && u==='particles') add(false,'Be specific: atoms, molecules, or formula units?');
+    else if(Q.to==='part' && (u==='atoms'||u==='molecules'||u==='formula units')) add(false,'Units: reread the question. Which particle is it asking for?');
+    else add(false,'Units: which unit is left on top after the given unit cancels?');
+
+    // Sig figs
+    var ans=Q.sf, sv=parseInt($('sf').value,10), sOk=sv===ans;
+    mark($('sf'),sOk);
+    if(sOk) add(true,'Sig figs: '+ans+', same as the given.');
+    else if(isNaN(sv)) add(false,'Enter the number of sig figs your answer should have.');
+    else add(false,'Sig figs: count the sig figs in the given number in the question. Your answer keeps that many.');
+
+    if(!checkedOnce){ checkedOnce=true; score.tried++; if(allOk) score.right++; }
+    $('score').textContent='First-try correct: '+score.right+' / '+score.tried;
+    if(allOk){ solved=true; $('newBtn').classList.add('pulse'); }
+
+    $('feedback').innerHTML='<div class="banner '+(allOk?'ok':'bad')+'">'+
+      (allOk?'Correct! Your set-up is ready to calculate.':'Not yet. Fix the items marked ✗ and check again.')+
+      '</div><ul>'+items.join('')+'</ul>';
+  }
+
+  // ---------- Wiring ----------
+  $('checkBtn').addEventListener('click',check);
+  $('newBtn').addEventListener('click',newQuestion);
+  $('resetBtn').addEventListener('click',function(){
+    placed={given:null,top:null,bottom:null}; selected=null; clearMarks(); render();
+  });
+  $('mode').addEventListener('change',newQuestion);
+  $('units').addEventListener('input',function(){ this.className=''; });
+  $('sf').addEventListener('input',function(){ this.className=''; });
+  $('units').addEventListener('keydown',function(e){ if(e.key==='Enter') check(); });
+  $('sf').addEventListener('keydown',function(e){ if(e.key==='Enter') check(); });
+
+  newQuestion();
+})();
+</script>
+</body>
+</html>
