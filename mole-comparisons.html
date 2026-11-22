@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mole Comparisons</title>
+<style>
+:root{
+  --bg:#f4f6fb; --panel:#ffffff; --ink:#1b1f2a; --muted:#566079; --line:#cfd5e2;
+  --accent:#2f5bd3; --lt:#0f7c8c; --eq:#a85a12; --gt:#7a3fc4;
+  --ok:#1b7f36; --okbg:#e2f5e7; --bad:#c62828; --badbg:#fde7e7; --sel:#f5c400;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);
+  font-size:clamp(16px,2.6vh,21px);overflow:hidden}
+sup,sub{font-size:.65em;line-height:0}
+.app{height:100vh;display:flex;flex-direction:column;gap:8px;padding:8px 12px;max-width:1200px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:1.2em;margin:0 auto 0 0}
+.tabs{display:flex;background:#e2e6f0;border-radius:10px;padding:3px}
+.tab{border:0;background:transparent;font:inherit;font-weight:700;padding:5px 16px;border-radius:8px;cursor:pointer;color:var(--muted)}
+.tab.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.toggle{display:flex;align-items:center;gap:6px;font-size:.85em;cursor:pointer;user-select:none}
+.toggle input{width:1.1em;height:1.1em}
+.score{font-weight:700;font-size:.85em;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.view{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}
+.view[hidden]{display:none}
+.prompt{font-size:.95em;line-height:1.3}
+.ref{color:var(--muted);font-size:.8em;margin-top:2px}
+/* SORT */
+.pool{min-height:3.1em;background:var(--panel);border:2px dashed var(--line);border-radius:12px;padding:6px;
+  display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.pool:empty::before{content:"All cards placed — press Check!";color:var(--muted);align-self:center;padding:4px 8px}
+.bins{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bin{display:flex;flex-direction:column;background:var(--panel);border:2px solid var(--line);border-radius:12px;min-height:0;overflow:hidden}
+.binHead{font-weight:800;font-size:1.1em;padding:5px 8px;color:#fff;text-align:center}
+.bin[data-zone=lt] .binHead{background:var(--lt)}
+.bin[data-zone=eq] .binHead{background:var(--eq)}
+.bin[data-zone=gt] .binHead{background:var(--gt)}
+.binBody{flex:1;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:6px}
+.zone.over{outline:4px solid var(--accent);outline-offset:-4px;background:#eaf0ff}
+.card{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;background:#fff;border:2px solid #8f99b0;border-radius:10px;
+  padding:6px 12px;font-size:1.3em;font-weight:650;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.card:focus-visible,.zone:focus-visible{outline:3px solid var(--accent)}
+.mm{display:none;font-size:.68em;font-weight:500;color:var(--muted)}
+.showmm .mm{display:inline}
+.card.sel{outline:4px solid var(--sel);outline-offset:1px}
+.card.dragging{position:fixed;z-index:999;pointer-events:none;margin:0;box-shadow:0 10px 24px rgba(0,0,0,.28);cursor:grabbing}
+.ok{border-color:var(--ok)!important;background:var(--okbg)!important}
+.bad{border-color:var(--bad)!important;background:var(--badbg)!important}
+.mark{margin-left:auto;font-weight:900;font-size:1.05em}
+.ok .mark{color:var(--ok)} .bad .mark{color:var(--bad)}
+.locked .card,.locked .row{cursor:pointer}
+/* RANK */
+.rankWrap{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:5px;overflow:auto}
+.endLabel{font-weight:800;color:var(--accent);font-size:.95em}
+.endLabel::before{content:"▲ ";}
+.endLabel.bottom::before{content:"▼ ";}
+#rankList{list-style:none;margin:0;padding:0;width:min(820px,100%);display:flex;flex-direction:column;gap:9px;counter-reset:pos}
+.row{counter-increment:pos;display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #8f99b0;border-radius:10px;
+  padding:8px 10px;font-size:1.3em;font-weight:650;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.row.lift{box-shadow:0 8px 18px rgba(0,0,0,.25);border-color:var(--accent);cursor:grabbing;position:relative;z-index:5}
+.pos{flex:none;background:var(--accent);color:#fff;border-radius:50%;width:1.6em;height:1.6em;display:grid;place-items:center;font-size:.85em}
+.pos::before{content:counter(pos)}
+.grip{color:#9aa3b8}
+.row .amt{flex:1}
+.arw{font:inherit;font-size:.8em;border:1px solid var(--line);background:#eef1f7;border-radius:8px;width:2.3em;height:2em;cursor:pointer}
+.arw:disabled{opacity:.35;cursor:default}
+/* FOOTER */
+footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#fb{flex:1;min-width:260px;min-height:2.7em;max-height:4.4em;overflow:auto;background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;padding:5px 10px;font-size:.92em;line-height:1.3;display:flex;align-items:center}
+.btn{font:inherit;font-weight:800;border:0;border-radius:10px;padding:9px 15px;cursor:pointer;background:#dfe4ef;color:var(--ink)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+@media (max-width:640px){.bins{grid-template-columns:1fr}.bin{min-height:6em}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Mole Comparisons</h1>
+    <label class="toggle"><input type="checkbox" id="mmToggle"> Show molar masses</label>
+    <div class="score" id="score">First try: 0 / 0</div>
+  </header>
+
+  <main>
+    <section class="view" id="sortView">
+      <div class="prompt">Drag each amount into the correct box (or tap a card, then tap a box). All gases are at STP.
+        <div class="ref">Use: molar mass (periodic table) · 22.4 L/mol at STP · 6.02 × 10<sup>23</sup> particles/mol</div></div>
+      <div class="pool zone" id="pool" data-zone="pool" tabindex="0" aria-label="Unsorted cards"></div>
+      <div class="bins">
+        <div class="bin zone" data-zone="lt" tabindex="0"><div class="binHead">Less than 1 mole</div><div class="binBody"></div></div>
+        <div class="bin zone" data-zone="eq" tabindex="0"><div class="binHead">Equal to 1 mole</div><div class="binBody"></div></div>
+        <div class="bin zone" data-zone="gt" tabindex="0"><div class="binHead">Greater than 1 mole</div><div class="binBody"></div></div>
+      </div>
+    </section>
+
+    <section class="view" id="rankView" hidden>
+      <div class="prompt"><span id="rankPrompt"></span>
+        <div class="ref">Use: molar mass (periodic table) · 22.4 L/mol at STP · 6.02 × 10<sup>23</sup> particles/mol</div></div>
+      <div class="rankWrap">
+        <div class="endLabel" id="topLabel"></div>
+        <ol id="rankList"></ol>
+        <div class="endLabel bottom" id="botLabel"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div id="fb" aria-live="polite"></div>
+    <button class="btn primary" id="btnCheck">Check</button>
+    <button class="btn" id="btnRetry">Try Again</button>
+    <button class="btn" id="btnShow">Show Answer</button>
+    <button class="btn" id="btnNew">New Set</button>
+  </footer>
+</div>
+
+<script>
+/* ================= DATA & PROBLEM GENERATION ================= */
+const AV = 6.02e23;
+const AVH = '6.02 × 10<sup>23</sup>';
+const SUBS = [
+  {k:'H2', f:'H<sub>2</sub>', mm:2.02,  p:'molecules', gas:1, half:1.01},
+  {k:'N2', f:'N<sub>2</sub>', mm:28.02, p:'molecules', gas:1, half:14.01},
+  {k:'O2', f:'O<sub>2</sub>', mm:32.00, p:'molecules', gas:1, half:16.00},
+  {k:'F2', f:'F<sub>2</sub>', mm:38.00, p:'molecules', gas:1, half:19.00},
+  {k:'Cl2',f:'Cl<sub>2</sub>',mm:70.90, p:'molecules', gas:1, half:35.45},
+  {k:'Br2',f:'Br<sub>2</sub>',mm:159.80,p:'molecules', half:79.90},
+  {k:'I2', f:'I<sub>2</sub>', mm:253.80,p:'molecules', half:126.90},
+  {k:'CO2',f:'CO<sub>2</sub>',mm:44.01, p:'molecules', gas:1},
+  {k:'CO', f:'CO',            mm:28.01, p:'molecules', gas:1},
+  {k:'CH4',f:'CH<sub>4</sub>',mm:16.05, p:'molecules', gas:1},
+  {k:'NH3',f:'NH<sub>3</sub>',mm:17.04, p:'molecules', gas:1},
+  {k:'H2O',f:'H<sub>2</sub>O',mm:18.02, p:'molecules'},
+  {k:'HF', f:'HF',            mm:20.01, p:'molecules'},
+  {k:'C6H12O6',f:'C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>',mm:180.18,p:'molecules'},
+  {k:'NaCl',f:'NaCl',         mm:58.44, p:'formula units'},
+  {k:'CaCO3',f:'CaCO<sub>3</sub>',mm:100.09,p:'formula units'},
+  {k:'He',f:'He',mm:4.00, p:'atoms',gas:1,name:'helium'},
+  {k:'Ne',f:'Ne',mm:20.18,p:'atoms',gas:1,name:'neon'},
+  {k:'Ar',f:'Ar',mm:39.95,p:'atoms',gas:1,name:'argon'},
+  {k:'Kr',f:'Kr',mm:83.80,p:'atoms',gas:1,name:'krypton'},
+  {k:'Li',f:'Li',mm:6.94, p:'atoms',name:'lithium'},
+  {k:'C', f:'C', mm:12.01,p:'atoms',name:'carbon'},
+  {k:'Na',f:'Na',mm:22.99,p:'atoms',name:'sodium'},
+  {k:'Mg',f:'Mg',mm:24.31,p:'atoms',name:'magnesium'},
+  {k:'Al',f:'Al',mm:26.98,p:'atoms',name:'aluminum'},
+  {k:'Si',f:'Si',mm:28.09,p:'atoms',name:'silicon'},
+  {k:'S', f:'S', mm:32.07,p:'atoms',name:'sulfur'},
+  {k:'K', f:'K', mm:39.10,p:'atoms',name:'potassium'},
+  {k:'Ca',f:'Ca',mm:40.08,p:'atoms',name:'calcium'},
+  {k:'V', f:'V', mm:50.94,p:'atoms',name:'vanadium'},
+  {k:'Fe',f:'Fe',mm:55.85,p:'atoms',name:'iron'},
+  {k:'Co',f:'Co',mm:58.93,p:'atoms',name:'cobalt'},
+  {k:'Cu',f:'Cu',mm:63.55,p:'atoms',name:'copper'},
+  {k:'Zn',f:'Zn',mm:65.38,p:'atoms',name:'zinc'},
+  {k:'Ag',f:'Ag',mm:107.87,p:'atoms',name:'silver'},
+  {k:'Au',f:'Au',mm:196.97,p:'atoms',name:'gold'},
+  {k:'Hg',f:'Hg',mm:200.59,p:'atoms',name:'mercury'},
+  {k:'Pb',f:'Pb',mm:207.20,p:'atoms',name:'lead'}
+];
+const MOLSET = [0.10,0.25,0.40,0.50,0.75,1,1.25,1.5,2,2.25,2.5,3,3.6,4];
+
+const rand = (a,b)=>a+Math.random()*(b-a);
+const pick = a=>a[Math.floor(Math.random()*a.length)];
+const shuffle = a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const fmtG = v=>Number.isInteger(v)?String(v):v.toFixed(2);
+const fmtNum = v=>Number.isInteger(v)?String(v):v.toFixed(2);
+const isOne = n=>Math.abs(n-1)<1e-6;
+const fmtMoles = n=>isOne(n)?'1.00':(n<1?n.toFixed(3):n.toFixed(2));
+function toSci(x){let e=Math.floor(Math.log10(x));let m=Math.round(x/Math.pow(10,e)*100)/100;if(m>=10){m=1;e++;}return {m,e};}
+const sciVal = o=>o.m*Math.pow(10,o.e);
+const sciHTML = o=>`${o.m.toFixed(2)} × 10<sup>${o.e}</sup>`;
+const catOf = n=>isOne(n)?'eq':(n>1?'gt':'lt');
+const mmTag = s=>`<span class="mm">(${s.f} = ${s.mm.toFixed(2)} g/mol)</span>`;
+
+function molesOf(it){
+  if(it.unit==='g') return it.val/it.s.mm;
+  if(it.unit==='L') return it.val/22.4;
+  return sciVal(it.val)/AV;
+}
+
+/* ---- Sort item: amount that is <, =, or > 1 mole ---- */
+function makeSortItem(cat, used){
+  for(let t=0;t<200;t++){
+    const r=Math.random();
+    const unit = r<0.5?'g':(r<0.75?'L':'n');
+    const cands = SUBS.filter(s=>!used.has(s.k)&&(unit!=='L'||s.gas));
+    if(!cands.length) continue;
+    const s = pick(cands);
+    let val=null, trap='';
+    const factor = ()=> cat==='gt'?rand(1.3,4.5):rand(0.12,0.8);
+    if(unit==='g'){
+      if(cat==='eq') val=s.mm;
+      else{
+        if(Math.random()<0.4){
+          if(cat==='lt' && s.half && Math.random()<0.6){ val=s.half; trap='half'; }
+          else{
+            const lo=cat==='gt'?1.08:0.4, hi=cat==='gt'?2.5:0.93;
+            const others=SUBS.filter(o=>o!==s && o.mm/s.mm>lo && o.mm/s.mm<hi);
+            if(others.length) val=pick(others).mm;
+          }
+        }
+        if(val===null) val=Math.round(s.mm*factor()*100)/100;
+      }
+    } else if(unit==='L'){
+      val = cat==='eq'?22.4:Math.round(22.4*factor()*10)/10;
+    } else {
+      val = cat==='eq'?{m:6.02,e:23}:toSci(AV*(cat==='gt'?rand(1.3,6):rand(0.05,0.8)));
+    }
+    const it={s,unit,val,trap};
+    it.n=molesOf(it); it.cat=catOf(it.n);
+    if(it.cat!==cat) continue;
+    if(cat!=='eq' && Math.abs(it.n-1)<0.05) continue;
+    const amt = unit==='g'?`${fmtG(val)} g`:unit==='L'?`${val.toFixed(1)} L`:`${sciHTML(val)} ${s.p}`;
+    it.html = `${amt} ${s.f}`;
+    it.explain = explainSort(it);
+    return it;
+  }
+  return null;
+}
+function explainSort(it){
+  const s=it.s, rel={gt:'&gt;',lt:'&lt;',eq:'='}[it.cat], word={gt:'greater than',lt:'less than',eq:'equal to'}[it.cat];
+  let line;
+  if(it.unit==='g'){
+    line=`1 mol ${s.f} = ${s.mm.toFixed(2)} g. ${fmtG(it.val)} g ${rel} ${s.mm.toFixed(2)} g`;
+  } else if(it.unit==='L'){
+    line=`At STP, 1 mol of any gas = 22.4 L. ${it.val.toFixed(1)} L ${rel} 22.4 L`;
+  } else {
+    line=`1 mol = ${AVH} ${s.p}. ${sciHTML(it.val)} ${rel} ${AVH}`;
+  }
+  let out=`${line} → <b>${word} 1 mole</b> (${fmtMoles(it.n)} mol).`;
+  if(it.trap==='half') out+=` Careful: ${s.half.toFixed(2)} g/mol is for ONE atom, but ${s.f} has two atoms.`;
+  return out;
+}
+function buildSortSet(){
+  const cats=shuffle(['gt','lt','eq',pick(['gt','lt','eq']),pick(['gt','lt']),pick(['gt','lt','eq'])]);
+  const used=new Set();
+  return cats.map((c,i)=>{let it=null;while(!it) it=makeSortItem(c,used);used.add(it.s.k);it.id='c'+i;return it;});
+}
+
+/* ---- Rank set ---- */
+const RANK_TYPES = {
+  molesG:  {q:'number of moles'},
+  molesMix:{q:'number of moles'},
+  volG:    {q:'volume at STP'},
+  atomsG:  {q:'number of atoms'},
+  massMol: {q:'mass'}
+};
+function niceGrams(x){return Math.random()<0.5?Math.max(1,Math.round(x)):Math.max(0.5,Math.round(x*100)/100);}
+function buildRankItem(type,s){
+  const lab=s.name?`${s.name} (${s.f})`:s.f, mm=s.mm.toFixed(2);
+  if(type==='massMol'){
+    const m=pick(MOLSET), mass=m*s.mm;
+    return {s,metric:mass,html:`${fmtNum(m)} mol ${lab}`,explain:`${fmtNum(m)} mol × ${mm} g/mol = <b>${mass.toFixed(2)} g</b>`};
+  }
+  let unit='g';
+  if(type==='molesMix'){const r=Math.random();unit=(s.gas&&r<0.34)?'L':(r<0.67?'n':'g');}
+  const target = Math.random()<0.15?1:rand(0.2,5);
+  let amt,calc,n;
+  if(unit==='g'){const v=target===1?s.mm:niceGrams(target*s.mm);n=v/s.mm;amt=`${fmtG(v)} g`;calc=`${fmtG(v)} g ÷ ${mm} g/mol`;}
+  else if(unit==='L'){const v=target===1?22.4:Math.round(target*22.4*10)/10;n=v/22.4;amt=`${v.toFixed(1)} L`;calc=`${v.toFixed(1)} L ÷ 22.4 L/mol`;}
+  else {const o=target===1?{m:6.02,e:23}:toSci(target*AV);n=sciVal(o)/AV;amt=`${sciHTML(o)} ${s.p}`;calc=`${sciHTML(o)} ÷ ${AVH}`;}
+  const nm=fmtMoles(n);
+  let metric=n, explain=`${calc} = <b>${nm} mol</b>`;
+  if(type==='volG'){metric=n*22.4;explain=`${calc} = ${nm} mol; × 22.4 L/mol = <b>${(n*22.4).toFixed(1)} L</b>`;}
+  if(type==='atomsG'){explain=`${calc} = <b>${nm} mol of atoms</b> (more moles of atoms = more atoms)`;}
+  return {s,metric,html:`${amt} ${lab}`,explain};
+}
+function buildRankSet(){
+  const type=pick(Object.keys(RANK_TYPES)), dir=pick(['desc','asc']);
+  for(let t=0;t<500;t++){
+    let pool;
+    if(type==='volG') pool=SUBS.filter(s=>s.gas);
+    else if(type==='atomsG'||type==='massMol') pool=SUBS.filter(s=>s.name&&!s.gas);
+    else pool=SUBS;
+    const items=shuffle(pool.slice()).slice(0,4).map(s=>buildRankItem(type,s));
+    const v=items.map(i=>i.metric).sort((a,b)=>a-b);
+    let ok=true; for(let i=1;i<v.length;i++) if(v[i]/v[i-1]<1.1) ok=false;
+    if(ok){items.forEach((it,i)=>it.id='r'+i);return {type,dir,q:RANK_TYPES[type].q,items};}
+  }
+}
+
+/*UI*/
+/* ================= INTERFACE ================= */
+const $=s=>document.querySelector(s);
+const pool=$('#pool'), list=$('#rankList'), fb=$('#fb');
+let mode='sort', selected=null, lastOver=null;
+const score={c:0,t:0};
+const st={sort:{items:[],checked:false,scored:false,shown:false},rank:{set:null,checked:false,scored:false,shown:false}};
+const setFb=h=>{fb.innerHTML='<span>'+h+'</span>';};
+const updScore=()=>{$('#score').textContent=`First try: ${score.c} / ${score.t}`;};
+const zoneBody=z=>z.classList.contains('bin')?z.querySelector('.binBody'):z;
+function hilite(z){if(lastOver&&lastOver!==z)lastOver.classList.remove('over');if(z)z.classList.add('over');lastOver=z;}
+function zoneAt(x,y){const el=document.elementFromPoint(x,y);return el?el.closest('#sortView .zone'):null;}
+function clearSel(){if(selected)selected.classList.remove('sel');selected=null;}
+
+/* ---------- SORT ---------- */
+function newSort(){
+  const S=st.sort; S.items=buildSortSet(); S.checked=S.scored=S.shown=false; clearSel();
+  pool.innerHTML=''; document.querySelectorAll('.binBody').forEach(b=>b.innerHTML='');
+  S.items.forEach(it=>pool.appendChild(makeCard(it)));
+  $('#sortView').classList.remove('locked');
+  setFb('Drag each card into a box. Then press <b>Check</b>.'); updButtons();
+}
+const sortItem=id=>st.sort.items.find(i=>i.id===id);
+function makeCard(it){
+  const d=document.createElement('div');d.className='card';d.tabIndex=0;d.dataset.id=it.id;
+  d.innerHTML=`<span class="amt">${it.html}</span>${mmTag(it.s)}<span class="mark"></span>`;
+  d.addEventListener('pointerdown',e=>cardDown(e,d));
+  d.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cardTap(d);}});
+  return d;
+}
+function cardTap(card){
+  if(st.sort.checked){showSortExplain(card);return;}
+  if(selected===card){clearSel();return;}
+  clearSel();selected=card;card.classList.add('sel');
+  setFb('Now tap the box where this card belongs.');
+}
+function showSortExplain(card){const it=sortItem(card.dataset.id);setFb(`<span><b>${it.html}:</b> ${it.explain}</span>`);}
+function cardDown(e,card){
+  if(e.button>0)return;
+  if(st.sort.checked){showSortExplain(card);return;}
+  e.preventDefault();
+  const sx=e.clientX, sy=e.clientY, r0=card.getBoundingClientRect(), ox=sx-r0.left, oy=sy-r0.top;
+  let dragging=false;
+  const move=ev=>{
+    if(!dragging){
+      if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<6)return;
+      dragging=true;clearSel();
+      card.style.width=r0.width+'px';card.classList.add('dragging');
+    }
+    card.style.left=(ev.clientX-ox)+'px';card.style.top=(ev.clientY-oy)+'px';
+    hilite(zoneAt(ev.clientX,ev.clientY));
+  };
+  const up=ev=>{
+    window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+    if(dragging){
+      const z=zoneAt(ev.clientX,ev.clientY);
+      card.classList.remove('dragging');card.style.cssText='';hilite(null);
+      if(z)zoneBody(z).appendChild(card);
+      afterMove();
+    } else cardTap(card);
+  };
+  window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+}
+function afterMove(){ if(!st.sort.checked) setFb(pool.children.length?'Keep going — drag the rest of the cards.':'All placed! Press <b>Check</b>.'); }
+document.querySelectorAll('#sortView .zone').forEach(z=>{
+  const place=()=>{if(selected&&!st.sort.checked){zoneBody(z).appendChild(selected);clearSel();afterMove();}};
+  z.addEventListener('click',e=>{if(e.target.closest('.card'))return;place();});
+  z.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target===z){e.preventDefault();place();}});
+});
+function markCard(card,ok){card.classList.remove('ok','bad');card.classList.add(ok?'ok':'bad');card.querySelector('.mark').textContent=ok?'✓':'✗';}
+function checkSort(){
+  const S=st.sort;
+  if(pool.children.length){setFb('Place <b>every</b> card in a box before checking.');return;}
+  let c=0;const cards=[...document.querySelectorAll('#sortView .card')];
+  cards.forEach(card=>{const ok=card.closest('.zone').dataset.zone===sortItem(card.dataset.id).cat;markCard(card,ok);if(ok)c++;});
+  S.checked=true;$('#sortView').classList.add('locked');clearSel();
+  if(!S.scored){score.c+=c;score.t+=cards.length;S.scored=true;updScore();}
+  setFb(c===cards.length?'All correct! Tap any card to see why, or press <b>New Set</b>.':`<b>${c} of ${cards.length} correct.</b>&nbsp;Tap a card to see the reasoning, or press <b>Try Again</b>.`);
+  updButtons();
+}
+function retrySort(){
+  document.querySelectorAll('#sortView .card').forEach(card=>{
+    if(card.classList.contains('bad'))pool.appendChild(card);
+    card.classList.remove('ok','bad');card.querySelector('.mark').textContent='';
+  });
+  st.sort.checked=false;$('#sortView').classList.remove('locked');
+  setFb('The incorrect cards are back on top. Try them again!');updButtons();
+}
+function showSort(){
+  document.querySelectorAll('#sortView .card').forEach(card=>{
+    const it=sortItem(card.dataset.id);
+    document.querySelector(`.bin[data-zone=${it.cat}] .binBody`).appendChild(card);
+    markCard(card,true);
+  });
+  st.sort.shown=true;setFb('Here are the correct answers. Tap any card to see why.');updButtons();
+}
+
+/* ---------- RANK ---------- */
+function newRank(){
+  const R=st.rank; R.set=buildRankSet(); R.checked=R.scored=R.shown=false;
+  const set=R.set, big=set.dir==='desc';
+  $('#rankPrompt').innerHTML=`Rank from <b>${big?'LARGEST':'SMALLEST'}</b> to <b>${big?'SMALLEST':'LARGEST'}</b> ${set.q}. Drag the rows or use the arrows.`;
+  $('#topLabel').textContent=`${big?'Largest':'Smallest'} ${set.q}`;
+  $('#botLabel').textContent=`${big?'Smallest':'Largest'} ${set.q}`;
+  const correct=sortedIds();let order;
+  do{order=shuffle(set.items.slice());}while(order.every((it,i)=>it.id===correct[i]));
+  list.innerHTML='';order.forEach(it=>list.appendChild(makeRow(it)));
+  $('#rankView').classList.remove('locked');
+  setFb('Put the rows in order, then press <b>Check</b>.');updArrows();updButtons();
+}
+const rankItem=id=>st.rank.set.items.find(i=>i.id===id);
+function sortedIds(){const s=st.rank.set;return s.items.slice().sort((a,b)=>s.dir==='desc'?b.metric-a.metric:a.metric-b.metric).map(i=>i.id);}
+function makeRow(it){
+  const li=document.createElement('li');li.className='row';li.dataset.id=it.id;
+  li.innerHTML=`<span class="pos"></span><span class="grip">⠿</span><span class="amt">${it.html} ${mmTag(it.s)}</span><span class="mark"></span>
+    <button class="arw up" aria-label="Move up">▲</button><button class="arw dn" aria-label="Move down">▼</button>`;
+  li.querySelector('.up').addEventListener('click',()=>{const p=li.previousElementSibling;if(p&&!st.rank.checked){list.insertBefore(li,p);updArrows();}});
+  li.querySelector('.dn').addEventListener('click',()=>{const n=li.nextElementSibling;if(n&&!st.rank.checked){list.insertBefore(n,li);updArrows();}});
+  li.addEventListener('pointerdown',e=>rowDown(e,li));
+  return li;
+}
+function updArrows(){
+  const rows=[...list.children];
+  rows.forEach((r,i)=>{r.querySelector('.up').disabled=st.rank.checked||i===0;r.querySelector('.dn').disabled=st.rank.checked||i===rows.length-1;});
+}
+function rowDown(e,row){
+  if(e.button>0||e.target.closest('.arw'))return;
+  if(st.rank.checked){const it=rankItem(row.dataset.id);setFb(`<span><b>${it.html}:</b> ${it.explain}</span>`);return;}
+  e.preventDefault();
+  const sy=e.clientY;let dragging=false;
+  const move=ev=>{
+    if(!dragging){if(Math.abs(ev.clientY-sy)<6)return;dragging=true;row.classList.add('lift');}
+    const y=ev.clientY;let before=null;
+    for(const s of [...list.children]){if(s===row)continue;const r=s.getBoundingClientRect();if(y<r.top+r.height/2){before=s;break;}}
+    if(before!==row.nextElementSibling)list.insertBefore(row,before);
+  };
+  const up=()=>{
+    window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+    row.classList.remove('lift');updArrows();
+  };
+  window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+}
+function checkRank(){
+  const R=st.rank,correct=sortedIds(),rows=[...list.children];let c=0;
+  rows.forEach((row,i)=>{const ok=row.dataset.id===correct[i];markCard(row,ok);if(ok)c++;});
+  R.checked=true;$('#rankView').classList.add('locked');updArrows();
+  if(!R.scored){score.c+=c;score.t+=rows.length;R.scored=true;updScore();}
+  setFb(c===rows.length?'Perfect order! Tap any row to see its value, or press <b>New Set</b>.':`<b>${c} of ${rows.length} in the right spot.</b>&nbsp;Tap a row to see its value, or press <b>Try Again</b>.`);
+  updButtons();
+}
+function retryRank(){
+  [...list.children].forEach(r=>{r.classList.remove('ok','bad');r.querySelector('.mark').textContent='';});
+  st.rank.checked=false;$('#rankView').classList.remove('locked');updArrows();
+  setFb('Rearrange and check again!');updButtons();
+}
+function showRank(){
+  sortedIds().forEach(id=>{const r=list.querySelector(`[data-id="${id}"]`);list.appendChild(r);markCard(r,true);});
+  st.rank.shown=true;updArrows();setFb('Here is the correct order. Tap any row to see its value.');updButtons();
+}
+
+/* ---------- CONTROLS ---------- */
+function updButtons(){
+  const S=mode==='sort'?st.sort:st.rank;
+  const hasBad=!!document.querySelector(`#${mode}View .bad`);
+  $('#btnCheck').disabled=S.checked;
+  $('#btnRetry').disabled=!S.checked||!hasBad;
+  $('#btnShow').disabled=!S.checked||!hasBad;
+}
+function newProblem(){
+  mode=Math.random()<0.5?'sort':'rank';clearSel();
+  $('#sortView').hidden=mode!=='sort';$('#rankView').hidden=mode!=='rank';
+  mode==='sort'?newSort():newRank();
+}
+$('#btnCheck').onclick=()=>mode==='sort'?checkSort():checkRank();
+$('#btnRetry').onclick=()=>mode==='sort'?retrySort():retryRank();
+$('#btnShow').onclick=()=>mode==='sort'?showSort():showRank();
+$('#btnNew').onclick=newProblem;
+$('#mmToggle').onchange=e=>document.body.classList.toggle('showmm',e.target.checked);
+newProblem();
+</script>
+</body>
+</html>
