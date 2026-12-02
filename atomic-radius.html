@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atomic Radius: Zeff and Shielding</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:Verdana,Arial,sans-serif;background:#fff;color:#1d2433;
+       display:flex;flex-direction:column;height:100vh;max-height:640px;overflow:hidden;padding:8px 12px}
+  .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  h1{font-size:22px;margin:0 10px 0 0}
+  .tab{font:bold 18px Verdana,Arial,sans-serif;padding:7px 14px;border:3px solid #2b5cd6;border-radius:10px;
+       background:#fff;color:#2b5cd6;cursor:pointer}
+  .tab.on{background:#2b5cd6;color:#fff}
+  .picker{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:18px;margin-top:6px;min-height:38px}
+  .picker button{font:bold 18px Verdana,Arial,sans-serif;padding:4px 12px;border:3px solid #999;border-radius:8px;
+       background:#fff;color:#333;cursor:pointer}
+  .picker button.on{background:#e3f6e8;border-color:#1a8a3a;color:#1a8a3a}
+  svg{flex:1;min-height:0;width:100%;display:block}
+  .halo{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+  @keyframes loose{0%,100%{transform:translate(0,0)}50%{transform:translate(-2px,4px)}}
+  @keyframes strain{0%,100%{transform:translate(0,0)}25%{transform:translate(-2px,-1px)}75%{transform:translate(-1px,1px)}}
+  .loose{animation:loose 2.2s ease-in-out infinite}
+  .strain{animation:strain .25s linear infinite}
+  @media (prefers-reduced-motion:reduce){.loose,.strain{animation:none}}
+</style>
+</head>
+<body>
+  <div class="top">
+    <h1>Atomic Radius</h1>
+    <button class="tab on" id="tPeriod">Same Period →</button>
+    <button class="tab" id="tGroup">Same Group ↓</button>
+  </div>
+  <div class="picker" id="picker"></div>
+  <svg id="stage" viewBox="0 0 1000 490" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Atom comparison"></svg>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('stage');
+const P2={
+  Li:{name:'Lithium',z:3,ve:1,pm:152}, Be:{name:'Beryllium',z:4,ve:2,pm:111},
+  B:{name:'Boron',z:5,ve:3,pm:80},     C:{name:'Carbon',z:6,ve:4,pm:77},
+  N:{name:'Nitrogen',z:7,ve:5,pm:74},  O:{name:'Oxygen',z:8,ve:6,pm:73},
+  F:{name:'Fluorine',z:9,ve:7,pm:72}
+};
+const G1=[
+  {s:'Li',name:'Lithium',z:3,shells:[2,1],pm:152,cx:150},
+  {s:'Na',name:'Sodium',z:11,shells:[2,8,1],pm:186,cx:440},
+  {s:'K',name:'Potassium',z:19,shells:[2,8,8,1],pm:227,cx:800}
+];
+let mode='period', pick='F';
+
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e;}
+function txt(x,y,s,a,p){const e=el('text',Object.assign({x,y,'text-anchor':'middle'},a||{}),p);e.textContent=s;return e;}
+function eqn(x,y,z,sh,p){
+  const t=el('text',{x,y,'text-anchor':'middle','font-size':22,'font-weight':'bold'},p);
+  [['Zeff = ','#1d2433'],['+'+z,'#1a8a3a'],[' − '+sh,'#d62828'],[' = +'+(z-sh),'#1d2433']]
+    .forEach(([s,c])=>{const ts=el('tspan',{fill:c},t);ts.textContent=s;});
+}
+
+/* ---------- SAME PERIOD: rope pull ---------- */
+function periodAtom(key,cx,cy){
+  const a=P2[key], R=a.pm*1.15, nuc=30, ri=nuc+(R-nuc)*0.42, zeff=a.z-2;
+  const g=el('g');
+  el('circle',{cx,cy,r:R,fill:'#eef4ff',stroke:'#2b5cd6','stroke-width':3},g);
+  el('circle',{cx,cy,r:ri,fill:'rgba(214,40,40,.12)',stroke:'#d62828','stroke-width':3},g);
+  el('line',{x1:cx-R,y1:cy,x2:cx-nuc,y2:cy,stroke:'#666','stroke-width':2,'stroke-dasharray':'6 5'},g);
+  // inner (shielding) electrons
+  [[cx,cy-ri],[cx,cy+ri]].forEach(([x,y])=>el('circle',{cx:x,cy:y,r:7,fill:'#d62828'},g));
+
+  // rope: thicker + tighter when Zeff is bigger
+  const x1=cx+nuc-4, x2=cx+R-10, w=3+zeff*1.6, sag=Math.max(0,7-zeff)*5, mx=(x1+x2)/2;
+  const d=`M${x1} ${cy} Q${mx} ${cy+sag*2} ${x2} ${cy}`;
+  const rg=el('g',{class: zeff>=4?'strain':'loose'},g);
+  el('path',{d,fill:'none',stroke:'#7a4a1c','stroke-width':w+3,'stroke-linecap':'round'},rg);
+  el('path',{d,fill:'none',stroke:'#b9783a','stroke-width':w,'stroke-linecap':'round'},rg);
+  el('path',{d,fill:'none',stroke:'#e2b07a','stroke-width':Math.max(1.5,w*0.35),
+             'stroke-dasharray':`${w*0.7} ${w*0.7}`},rg);
+
+  // valence electrons (first one is tied to the rope)
+  for(let i=0;i<a.ve;i++){
+    const ang=i*2*Math.PI/a.ve;
+    const e=el('circle',{cx:cx+R*Math.cos(ang),cy:cy+R*Math.sin(ang),r:9,fill:'#2b5cd6',stroke:'#fff','stroke-width':2},i===0?rg:g);
+  }
+  // cartoon nucleus
+  el('circle',{cx,cy,r:nuc,fill:'#ffd9a8',stroke:'#c96b00','stroke-width':3},g);
+  el('circle',{cx:cx-9,cy:cy-13,r:2.8,fill:'#1d2433'},g);
+  el('circle',{cx:cx+9,cy:cy-13,r:2.8,fill:'#1d2433'},g);
+  if(zeff>=4){ // determined eyebrows
+    el('line',{x1:cx-15,y1:cy-22,x2:cx-5,y2:cy-18,stroke:'#1d2433','stroke-width':2.5,'stroke-linecap':'round'},g);
+    el('line',{x1:cx+15,y1:cy-22,x2:cx+5,y2:cy-18,stroke:'#1d2433','stroke-width':2.5,'stroke-linecap':'round'},g);
+  }
+  txt(cx,cy+6,'+'+a.z,{'font-size':18,'font-weight':'bold',fill:'#7a3b00'},g);
+  if(zeff>=4) el('rect',{x:cx-9,y:cy+12,width:18,height:7,rx:2,fill:'#fff',stroke:'#1d2433','stroke-width':1.8},g);
+  else el('path',{d:`M${cx-8} ${cy+14} Q${cx} ${cy+20} ${cx+8} ${cy+14}`,fill:'none',stroke:'#1d2433','stroke-width':2},g);
+  if(zeff>=6) el('path',{d:`M${cx+24} ${cy-30} q-5 8 0 10 q5 -2 0 -10z`,fill:'#7cc4ff'},g);
+
+  const word = zeff<=2?'weak':zeff<=4?'medium':'strong';
+  txt(cx,cy-R-14,`Rope pull: +${zeff} (${word})`,{'font-size':20,'font-weight':'bold',fill:'#7a4a1c'},g);
+  txt(cx,440,`${a.name} (${key})`,{'font-size':24,'font-weight':'bold'});
+  eqn(cx,474,a.z,2);
+}
+
+function drawPeriod(){
+  periodAtom('Li',270,215);
+  periodAtom(pick,735,215);
+  txt(500,225,'→',{'font-size':48,'font-weight':'bold',fill:'#999'});
+  txt(500,262,'across',{'font-size':18,fill:'#777'});
+  txt(500,284,'Period 2',{'font-size':18,fill:'#777'});
+  const a=P2[pick];
+}
+
+/* ---------- SAME GROUP: shielding grows ---------- */
+function drawGroup(){
+  const s=0.4, cx=440, gap=12;
+  let y=6;
+  // down arrow on the left
+  el('line',{x1:200,y1:30,x2:200,y2:440,stroke:'#999','stroke-width':8,'stroke-linecap':'round'});
+  el('path',{d:'M180 430 L200 470 L220 430 Z',fill:'#999'});
+  txt(120,230,'Down',{'font-size':24,'font-weight':'bold',fill:'#666'});
+  txt(120,260,'Group 1',{'font-size':24,'font-weight':'bold',fill:'#666'});
+  G1.forEach(a=>{
+    const R=a.pm*s, nuc=20, n=a.shells.length;
+    const cy=y+R; y=cy+R+gap;
+    const rs=a.shells.map((_,j)=>nuc+(R-nuc)*(j+1)/n);
+    el('circle',{cx,cy,r:R,fill:'#eef4ff',stroke:'#2b5cd6','stroke-width':3});
+    el('circle',{cx,cy,r:rs[n-2]+3,fill:'rgba(214,40,40,.13)',stroke:'#d62828','stroke-width':4});
+    rs.slice(0,-1).forEach(r=>el('circle',{cx,cy,r,fill:'none',stroke:'#999','stroke-width':1.5}));
+    el('line',{x1:cx-R,y1:cy,x2:cx-nuc,y2:cy,stroke:'#666','stroke-width':2,'stroke-dasharray':'6 5'});
+    rs.slice(0,-1).forEach((r,j)=>{
+      const ang=-Math.PI/2 - 0.35 - j*0.5;
+      txt(cx+r*Math.cos(ang),cy+r*Math.sin(ang)+6,String(a.shells[j]),{'font-size':16,'font-weight':'bold',fill:'#d62828',class:'halo'});
+    });
+    const va=-Math.PI/4;
+    el('circle',{cx:cx+R*Math.cos(va),cy:cy+R*Math.sin(va),r:8,fill:'#2b5cd6',stroke:'#fff','stroke-width':2});
+    el('circle',{cx,cy,r:nuc,fill:'#ffd9a8',stroke:'#c96b00','stroke-width':3});
+    txt(cx,cy+6,'+'+a.z,{'font-size':15,'font-weight':'bold',fill:'#7a3b00'});
+    const lx=600;
+    txt(lx,cy-4,`${a.name}`,{'font-size':26,'font-weight':'bold','text-anchor':'start'});
+    const t=el('text',{x:lx,y:cy+26,'text-anchor':'start','font-size':22,'font-weight':'bold'});
+    const s1=el('tspan',{fill:'#d62828'},t); s1.textContent=(a.z-1)+' shielding e⁻';
+    const s2=el('tspan',{fill:'#1d2433'},t); s2.textContent='  ·  Zeff +1';
+  });
+}
+
+/* ---------- controls ---------- */
+function render(){
+  svg.innerHTML='';
+  const p=document.getElementById('picker'); p.innerHTML='';
+  document.getElementById('tPeriod').classList.toggle('on',mode==='period');
+  document.getElementById('tGroup').classList.toggle('on',mode==='group');
+  if(mode==='period'){
+    p.append('Compare Lithium with: ');
+    ['Be','B','C','N','O','F'].forEach(k=>{
+      const b=document.createElement('button'); b.textContent=k; if(k===pick)b.className='on';
+      b.onclick=()=>{pick=k;render();}; p.appendChild(b);
+    });
+    drawPeriod();
+  } else {
+    p.textContent='Red ring = shielding (inner) electrons   ·   Blue dot = valence electron';
+    p.style.color='#333';
+    drawGroup();
+  }
+}
+document.getElementById('tPeriod').onclick=()=>{mode='period';render();};
+document.getElementById('tGroup').onclick=()=>{mode='group';render();};
+render();
+</script>
+</body>
+</html>
