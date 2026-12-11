@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ionic Puzzle Mat</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #f4f1ea; }
+  body {
+    font-family: Verdana, "Segoe UI", Arial, sans-serif;
+    color: #1d1d1d; font-size: 18px; line-height: 1.3;
+    -webkit-user-select: none; user-select: none;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 8px 12px; }
+  h1 { font-size: 21px; margin: 0 0 6px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .tab, .num, .btn {
+    font: inherit; border: 2px solid #1d1d1d; background: #fff; color: #1d1d1d;
+    border-radius: 8px; cursor: pointer; min-height: 40px;
+  }
+  .tab { padding: 4px 12px; font-size: 16px; font-weight: bold; }
+  .tab[aria-pressed="true"], .num[aria-pressed="true"] { background: #1d1d1d; color: #fff; }
+  .num { width: 40px; font-weight: bold; font-size: 18px; }
+  .prompt { font-size: 18px; margin: 2px 0 6px; }
+  .prompt b { font-size: 25px; }
+
+  .stage { display: flex; gap: 10px; justify-content: center; align-items: stretch; }
+  .tray {
+    width: 128px; background: #e6e0d2; border-radius: 12px; padding: 6px 4px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .tray h2 { font-size: 15px; margin: 0; text-align: center; }
+  .tile { cursor: grab; touch-action: none; display: block; }
+  .tile:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; border-radius: 4px; }
+  .matbox { background: #2f6f62; border-radius: 12px; padding: 4px; display: flex; }
+  svg.mat { height: 296px; width: auto; display: block; touch-action: none; }
+  svg.mat .placed { cursor: grab; }
+
+  .ghost { position: fixed; pointer-events: none; z-index: 50; opacity: 0.9; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+
+  .eq { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; font-size: 18px; margin: 6px 0 2px; font-weight: bold; }
+  .eq .pos { background: #1d1d1d; color: #fff; padding: 1px 8px; border-radius: 6px; }
+  .eq .neg { background: #fff; border: 2px solid #1d1d1d; padding: 0 8px; border-radius: 6px; }
+  .status {
+    min-height: 50px; font-size: 17px; padding: 6px 10px; border-radius: 8px;
+    background: #fff; border-left: 8px solid #b03a2e; margin: 5px 0;
+  }
+  .status.ok { border-left-color: #1f8a4c; }
+  .status.warn { border-left-color: #c98a00; }
+  .status.idle { border-left-color: #2f6f62; }
+  .status .big { font-size: 23px; font-weight: bold; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+  .btn { padding: 2px 14px; font-size: 16px; font-weight: bold; }
+  button:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ionic Puzzle Mat: make the charges cancel</h1>
+
+  <div class="bar" role="group" aria-label="Problem set">
+    <button class="tab" id="tab-n2f" aria-pressed="true">Name → Formula</button>
+    <button class="tab" id="tab-f2n" aria-pressed="false">Formula → Name</button>
+    <span id="nums" class="bar" style="margin:0"></span>
+  </div>
+
+  <div class="prompt" id="prompt"></div>
+
+  <div class="stage">
+    <div class="tray" id="trayPos"><h2>Positive tiles</h2></div>
+    <div class="matbox"><svg class="mat" id="mat" role="img" aria-label="Puzzle mat"></svg></div>
+    <div class="tray" id="trayNeg"><h2>Negative tiles</h2></div>
+  </div>
+
+  <div class="eq" id="eq"></div>
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="controls">
+    <button class="btn" id="reset">Clear mat</button>
+    <button class="btn" id="answer">Show answer</button>
+    <button class="btn" id="next">Next problem →</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Worksheet page 2 practice problems:
+  // [metal, cation name, cation charge, nonmetal element, anion name, anion charge]
+  var SETS = {
+    f2n: [
+      ["Sr", "strontium", 2, "I", "iodine", "iodide", 1],
+      ["Mg", "magnesium", 2, "Br", "bromine", "bromide", 1],
+      ["Na", "sodium", 1, "N", "nitrogen", "nitride", 3],
+      ["Ba", "barium", 2, "O", "oxygen", "oxide", 2],
+      ["Ca", "calcium", 2, "S", "sulfur", "sulfide", 2],
+      ["Li", "lithium", 1, "P", "phosphorus", "phosphide", 3],
+      ["Be", "beryllium", 2, "F", "fluorine", "fluoride", 1],
+      ["Rb", "rubidium", 1, "Cl", "chlorine", "chloride", 1]
+    ],
+    n2f: [
+      ["Li", "lithium", 1, "Br", "bromine", "bromide", 1],
+      ["Ba", "barium", 2, "I", "iodine", "iodide", 1],
+      ["Al", "aluminum", 3, "Cl", "chlorine", "chloride", 1],
+      ["K", "potassium", 1, "S", "sulfur", "sulfide", 2],
+      ["Na", "sodium", 1, "O", "oxygen", "oxide", 2],
+      ["Fr", "francium", 1, "F", "fluorine", "fluoride", 1],
+      ["B", "boron", 3, "N", "nitrogen", "nitride", 3],
+      ["Mg", "magnesium", 2, "P", "phosphorus", "phosphide", 3]
+    ]
+  };
+
+  var U = 42, W = 112, R = 10, MAXU = 6, TOP = 36, PADX = 26;
+  var MAT_W = PADX * 2 + W * 2, MAT_H = TOP + MAXU * U + 14;
+  var X0 = PADX;            // left edge of positive column
+  var XB = PADX + W;        // boundary where bumps meet slots
+  var state = { mode: "n2f", idx: 0, pos: [], neg: [], note: "" };
+  var $ = function (id) { return document.getElementById(id); };
+  var MINUS = "\u2212";
+
+  function prob() {
+    var p = SETS[state.mode][state.idx];
+    return { cat: p[0], catName: p[1], c: p[2], an: p[3], anElem: p[4], anName: p[5], a: p[6] };
+  }
+  function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+  function answer(p) { var l = p.c * p.a / gcd(p.c, p.a); return { nC: l / p.c, nA: l / p.a }; }
+  function sum(arr) { return arr.reduce(function (s, v) { return s + v; }, 0); }
+  function formulaHTML(p, nC, nA) {
+    return p.cat + (nC > 1 ? "<sub>" + nC + "</sub>" : "") + p.an + (nA > 1 ? "<sub>" + nA + "</sub>" : "");
+  }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function label(sign, n) { return (sign > 0 ? "+" : MINUS) + n; }
+
+  // Positive tile: bumps stick out of the RIGHT edge.
+  function posPath(x, y, n) {
+    var d = "M" + x + "," + y + " h" + W;
+    for (var i = 0; i < n; i++) {
+      var cy = y + (i + 0.5) * U;
+      d += " L" + (x + W) + "," + (cy - R) + " A" + R + "," + R + " 0 0 1 " + (x + W) + "," + (cy + R);
+    }
+    return d + " L" + (x + W) + "," + (y + n * U) + " h" + (-W) + " Z";
+  }
+  // Negative tile: slots cut into the LEFT edge.
+  function negPath(x, y, n) {
+    var d = "M" + x + "," + y + " h" + W + " v" + (n * U) + " h" + (-W);
+    for (var i = n - 1; i >= 0; i--) {
+      var cy = y + (i + 0.5) * U;
+      d += " L" + x + "," + (cy + R) + " A" + R + "," + R + " 0 0 0 " + x + "," + (cy - R);
+    }
+    return d + " Z";
+  }
+  function tileMarkup(sign, n, x, y) {
+    if (sign > 0) {
+      return '<path d="' + posPath(x, y, n) + '" fill="#1d1d1d" stroke="#9a9a9a" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<text x="' + (x + W / 2) + '" y="' + (y + n * U / 2 + 10) + '" text-anchor="middle" font-size="30" font-weight="bold" fill="#fff">' + label(1, n) + '</text>';
+    }
+    return '<path d="' + negPath(x, y, n) + '" fill="#fff" stroke="#1d1d1d" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<text x="' + (x + W / 2 + 6) + '" y="' + (y + n * U / 2 + 10) + '" text-anchor="middle" font-size="30" font-weight="bold" fill="#1d1d1d">' + label(-1, n) + '</text>';
+  }
+  function tileSVG(sign, n, scale) {
+    var vw = W + R + 6, vh = n * U + 6;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + (vw * scale) + '" height="' + (vh * scale) +
+      '" viewBox="-3 -3 ' + vw + " " + vh + '">' + tileMarkup(sign, n, 0, 0) + "</svg>";
+  }
+
+  // ---------- trays ----------
+  function buildTray(el, sign) {
+    for (var n = 1; n <= 3; n++) {
+      var t = document.createElement("div");
+      t.className = "tile";
+      t.tabIndex = 0;
+      t.setAttribute("role", "button");
+      t.setAttribute("aria-label", "Add a " + label(sign, n) + " tile");
+      t.innerHTML = tileSVG(sign, n, 0.72);
+      (function (n) {
+        t.addEventListener("pointerdown", function (e) { startDrag(e, sign, n, null); });
+        t.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); addTile(sign, n); }
+        });
+      })(n);
+      el.appendChild(t);
+    }
+  }
+
+  function addTile(sign, n, at) {
+    var arr = sign > 0 ? state.pos : state.neg;
+    if (sum(arr) + n > MAXU) {
+      state.note = "That tile won't fit on the mat. Remove a tile first.";
+      render();
+      return;
+    }
+    if (at == null) arr.push(n); else arr.splice(at, 0, n);
+    state.note = "";
+    render();
+  }
+
+  // ---------- drag and drop ----------
+  var drag = null;
+  function startDrag(e, sign, n, fromIndex) {
+    e.preventDefault();
+    var ghost = document.createElement("div");
+    ghost.className = "ghost";
+    ghost.innerHTML = tileSVG(sign, n, matScale());
+    document.body.appendChild(ghost);
+    drag = { sign: sign, n: n, from: fromIndex, ghost: ghost, sx: e.clientX, sy: e.clientY, moved: false };
+    if (fromIndex != null) {
+      (sign > 0 ? state.pos : state.neg).splice(fromIndex, 1);
+      render();
+    }
+    moveGhost(e);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+  function matScale() {
+    var r = $("mat").getBoundingClientRect();
+    return r.height / MAT_H || 1;
+  }
+  function moveGhost(e) {
+    var g = drag.ghost;
+    g.style.left = (e.clientX - g.offsetWidth / 2) + "px";
+    g.style.top = (e.clientY - g.offsetHeight / 2) + "px";
+  }
+  function onMove(e) {
+    if (!drag) return;
+    if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 6) drag.moved = true;
+    moveGhost(e);
+  }
+  function onUp(e) {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+    if (!drag) return;
+    var d = drag; drag = null;
+    d.ghost.remove();
+    var r = $("mat").getBoundingClientRect();
+    var overMat = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+
+    if (!d.moved) {
+      // a tap: tray tile adds, mat tile is removed (already taken off)
+      if (d.from == null) addTile(d.sign, d.n);
+      return;
+    }
+    if (overMat) {
+      var mid = r.left + (XB / MAT_W) * r.width;
+      var droppedLeft = e.clientX < mid;
+      if ((d.sign > 0) !== droppedLeft) {
+        state.note = d.sign > 0
+          ? "Positive tiles go on the LEFT side of the mat."
+          : "Negative tiles go on the RIGHT side of the mat.";
+        if (d.from != null) (d.sign > 0 ? state.pos : state.neg).splice(d.from, 0, d.n);
+        render();
+        return;
+      }
+      addTile(d.sign, d.n, d.from);
+    } else {
+      state.note = "";
+      render();
+    }
+  }
+
+  $("mat").addEventListener("pointerdown", function (e) {
+    var g = e.target.closest("[data-i]");
+    if (!g) return;
+    startDrag(e, +g.dataset.sign, +g.dataset.n, +g.dataset.i);
+  });
+
+  // ---------- drawing ----------
+  function drawMat() {
+    var p = prob(), s = "", y, i;
+    var svg = $("mat");
+    svg.setAttribute("viewBox", "0 0 " + MAT_W + " " + MAT_H);
+    // column labels
+    s += '<text x="' + (X0 + W / 2) + '" y="24" text-anchor="middle" font-size="19" font-weight="bold" fill="#fff">+ ' + p.catName + '</text>';
+    s += '<text x="' + (XB + W / 2) + '" y="24" text-anchor="middle" font-size="19" font-weight="bold" fill="#fff">' + MINUS + " " + p.anElem + '</text>';
+    // drop zones
+    s += '<rect x="' + X0 + '" y="' + TOP + '" width="' + W + '" height="' + (MAXU * U) + '" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.4)" stroke-dasharray="6 6" rx="4"/>';
+    s += '<rect x="' + XB + '" y="' + TOP + '" width="' + W + '" height="' + (MAXU * U) + '" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.4)" stroke-dasharray="6 6" rx="4"/>';
+    for (i = 1; i < MAXU; i++) {
+      y = TOP + i * U;
+      s += '<line x1="' + X0 + '" y1="' + y + '" x2="' + (XB + W) + '" y2="' + y + '" stroke="rgba(255,255,255,0.12)"/>';
+    }
+    // negative tiles first so bumps draw on top
+    y = TOP;
+    state.neg.forEach(function (n, k) {
+      s += '<g class="placed" data-sign="-1" data-n="' + n + '" data-i="' + k + '">' + tileMarkup(-1, n, XB, y) + "</g>";
+      y += n * U;
+    });
+    y = TOP;
+    state.pos.forEach(function (n, k) {
+      s += '<g class="placed" data-sign="1" data-n="' + n + '" data-i="' + k + '">' + tileMarkup(1, n, X0, y) + "</g>";
+      y += n * U;
+    });
+    // unmatched bumps / slots
+    var P = sum(state.pos), N = sum(state.neg);
+    for (var u = Math.min(P, N); u < Math.max(P, N); u++) {
+      s += '<circle cx="' + XB + '" cy="' + (TOP + (u + 0.5) * U) + '" r="' + (R + 7) + '" fill="none" stroke="#ff6b5a" stroke-width="4" stroke-dasharray="6 4"/>';
+    }
+    svg.innerHTML = s;
+  }
+
+  function render() {
+    var p = prob(), ans = answer(p);
+    var P = sum(state.pos), N = sum(state.neg);
+
+    $("tab-n2f").setAttribute("aria-pressed", state.mode === "n2f");
+    $("tab-f2n").setAttribute("aria-pressed", state.mode === "f2n");
+    var nums = "";
+    for (var i = 0; i < 8; i++) {
+      nums += '<button class="num" data-k="' + i + '" aria-pressed="' + (i === state.idx) + '" aria-label="Problem ' + (i + 1) + '">' + (i + 1) + "</button>";
+    }
+    $("nums").innerHTML = nums;
+
+    $("prompt").innerHTML = state.mode === "n2f"
+      ? "Write the formula for <b>" + cap(p.catName + " " + p.anName) + "</b>. Drag tiles with the correct charges onto the mat."
+      : "Name <b>" + formulaHTML(p, ans.nC, ans.nA) + "</b>. Build it with tiles that have the correct charges.";
+
+    function list(arr, sign) {
+      if (!arr.length) return "0";
+      return arr.map(function (n) { return label(sign, n); }).join(" ") + " = " + (sign > 0 ? "+" : MINUS) + sum(arr);
+    }
+    $("eq").innerHTML =
+      '<span class="pos">Positive: ' + list(state.pos, 1) + "</span>" +
+      '<span class="neg">Negative: ' + list(state.neg, -1) + "</span>" +
+      "<span>Total: " + (P - N > 0 ? "+" : P - N < 0 ? MINUS : "") + Math.abs(P - N) + "</span>";
+
+    var st = $("status"), cls = "status", msg;
+    var mixedPos = state.pos.some(function (n) { return n !== state.pos[0]; });
+    var mixedNeg = state.neg.some(function (n) { return n !== state.neg[0]; });
+
+    if (state.note) {
+      cls += " warn"; msg = state.note;
+    } else if (!state.pos.length && !state.neg.length) {
+      cls += " idle"; msg = "Drag a positive tile for " + p.catName + " to the left and a negative tile for " + p.anElem + " to the right. Tap a tile on the mat to remove it.";
+    } else if (mixedPos) {
+      cls += " warn"; msg = "Every positive tile is a " + p.catName + " ion, so they all need the same charge.";
+    } else if (mixedNeg) {
+      cls += " warn"; msg = "Every negative tile is a " + p.anElem + " ion, so they all need the same charge.";
+    } else if (!state.pos.length) {
+      msg = "Add a positive tile for " + p.catName + " on the left.";
+    } else if (!state.neg.length) {
+      msg = "Add a negative tile for " + p.anElem + " on the right.";
+    } else if (P !== N) {
+      msg = P < N
+        ? "Not neutral yet: " + MINUS + (N - P) + " left over. Empty slots are circled in red. Add a positive tile, or remove a negative one."
+        : "Not neutral yet: +" + (P - N) + " left over. Bumps with nothing to fit into are circled in red. Add a negative tile, or remove a positive one.";
+    } else if (state.pos[0] !== p.c || state.neg[0] !== p.a) {
+      cls += " warn";
+      var wrong = [];
+      if (state.pos[0] !== p.c) wrong.push(p.catName + " does not form a +" + state.pos[0] + " ion");
+      if (state.neg[0] !== p.a) wrong.push(p.anElem + " does not form a " + MINUS + state.neg[0] + " ion");
+      msg = "The charges cancel, but " + wrong.join(" and ") + ". Check its group on the periodic table and try different tiles.";
+    } else if (state.pos.length !== ans.nC) {
+      cls += " warn";
+      msg = "Right charges, and they cancel (+" + P + " and " + MINUS + N + "), but you used more tiles than you need. Remove tiles to find the smallest set that still cancels.";
+    } else {
+      cls += " ok";
+      msg = "Charges cancel: +" + P + " and " + MINUS + N + " make 0. Formula: <span class=\"big\">" +
+        formulaHTML(p, state.pos.length, state.neg.length) + "</span> &nbsp; Name: <span class=\"big\">" + p.catName + " " + p.anName + "</span>";
+    }
+    st.className = cls;
+    st.innerHTML = msg;
+    drawMat();
+  }
+
+  function go(mode, idx) {
+    state.mode = mode; state.idx = idx; state.pos = []; state.neg = []; state.note = ""; render();
+  }
+
+  $("tab-n2f").onclick = function () { go("n2f", 0); };
+  $("tab-f2n").onclick = function () { go("f2n", 0); };
+  $("nums").onclick = function (e) { var b = e.target.closest("button"); if (b) go(state.mode, +b.dataset.k); };
+  $("reset").onclick = function () { state.pos = []; state.neg = []; state.note = ""; render(); };
+  $("answer").onclick = function () {
+    var p = prob(), a = answer(p), i;
+    state.pos = []; state.neg = []; state.note = "";
+    for (i = 0; i < a.nC; i++) state.pos.push(p.c);
+    for (i = 0; i < a.nA; i++) state.neg.push(p.a);
+    render();
+  };
+  $("next").onclick = function () {
+    if (state.idx < 7) go(state.mode, state.idx + 1);
+    else go(state.mode === "n2f" ? "f2n" : "n2f", 0);
+  };
+
+  buildTray($("trayPos"), 1);
+  buildTray($("trayNeg"), -1);
+  render();
+})();
+</script>
+</body>
+</html>
